@@ -1,69 +1,354 @@
-import Image from "next/image";
+
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { supabase } from '@/lib/supabase';
+import {
+  LayoutDashboard,
+  Package,
+  Truck,
+  Menu,
+  X,
+  ChevronRight,
+  LogOut,
+  Lock,
+  Mail,
+} from 'lucide-react';
+
+const modules = [
+  { name: 'Inicio', icon: LayoutDashboard },
+  { name: 'LOGÍSTICA', icon: Package },
+  { name: 'TRANSPORTE', icon: Truck },
+];
 
 export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+  const router = useRouter();
+
+  const [sessionChecked, setSessionChecked] = useState(false);
+  const [loggedIn, setLoggedIn] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [userRole, setUserRole] = useState('');
+  const [activeModule, setActiveModule] = useState('Inicio');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  function openModule(moduleName: string) {
+    setSidebarOpen(false);
+
+    if (moduleName === 'LOGÍSTICA') {
+      router.push('/logistica');
+      return;
+    }
+
+    if (moduleName === 'TRANSPORTE') {
+      router.push('/transporte');
+    }
+  }
+
+  async function login(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+
+    const { error: loginError } =
+      await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+
+    if (loginError) {
+      setError(loginError.message);
+      setLoading(false);
+      return;
+    }
+
+    const { data: role, error: roleError } =
+      await supabase.rpc('obtener_rol_usuario');
+
+    if (roleError || !role) {
+      await supabase.auth.signOut();
+      setError('No se pudo verificar el rol de este usuario.');
+      setLoading(false);
+      return;
+    }
+
+    setUserRole(role);
+    setLoggedIn(true);
+    setSessionChecked(true);
+    setLoading(false);
+  }
+
+  async function logout() {
+    await supabase.auth.signOut();
+
+    setLoggedIn(false);
+    setSessionChecked(false);
+    setUserRole('');
+    setEmail('');
+    setPassword('');
+    setActiveModule('Inicio');
+    setSidebarOpen(false);
+  }
+
+  if (!sessionChecked && !loggedIn) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-slate-100 px-4">
+        <form
+          onSubmit={login}
+          className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-lg"
+        >
+          <div className="mb-8 text-center">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-600 text-white">
+              <Lock size={30} />
+            </div>
+
+            <h1 className="text-2xl font-bold text-slate-900">
+              Sistema Victor
+            </h1>
+
+            <p className="mt-2 text-sm text-slate-500">
+              Logística y Transporte
+            </p>
+          </div>
+
+          <label className="mb-2 block text-sm font-medium text-slate-700">
+            Correo electrónico
+          </label>
+
+          <div className="mb-5 flex items-center gap-3 rounded-xl border border-slate-300 px-4">
+            <Mail size={18} className="text-slate-400" />
+
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="tu correo"
+              className="w-full py-3 outline-none"
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+          </div>
+
+          <label className="mb-2 block text-sm font-medium text-slate-700">
+            Contraseña
+          </label>
+
+          <div className="mb-5 flex items-center gap-3 rounded-xl border border-slate-300 px-4">
+            <Lock size={18} className="text-slate-400" />
+
+            <input
+              type="password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Tu contraseña"
+              className="w-full py-3 outline-none"
+            />
+          </div>
+
+          {error && (
+            <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600">
+              {error}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full rounded-xl bg-blue-600 py-3 font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
           >
-            Documentation
-          </a>
-        </div>
+            {loading ? 'Ingresando...' : 'Iniciar sesión'}
+          </button>
+        </form>
       </main>
-    </div>
+    );
+  }
+
+  if (!loggedIn) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-slate-100">
+        <p className="text-slate-600">Verificando sesión...</p>
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-h-screen bg-slate-100 text-slate-800">
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-slate-950 text-white transition-transform duration-300 ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        } md:translate-x-0`}
+      >
+        <div className="flex h-24 items-center justify-between border-b border-slate-800 px-6">
+          <div>
+            <h1 className="text-lg font-bold tracking-wide">
+              SISTEMA
+            </h1>
+
+            <p className="text-xs text-slate-400">
+              LOGÍSTICA Y TRANSPORTE
+            </p>
+          </div>
+
+          <button
+            onClick={() => setSidebarOpen(false)}
+            className="md:hidden"
+          >
+            <X size={22} />
+          </button>
+        </div>
+
+        <nav className="flex-1 space-y-2 px-4 py-6">
+          <p className="mb-4 px-3 text-xs font-semibold uppercase tracking-widest text-slate-500">
+            Menú principal
+          </p>
+
+          {modules.map((item) => {
+            const Icon = item.icon;
+            const active = activeModule === item.name;
+
+            return (
+              <button
+                key={item.name}
+                onClick={() => {
+                  if (item.name === 'Inicio') {
+                    setActiveModule('Inicio');
+                    setSidebarOpen(false);
+                  } else {
+                    setActiveModule(item.name);
+                    openModule(item.name);
+                  }
+                }}
+                className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left transition ${
+                  active
+                    ? 'bg-blue-600 text-white shadow-lg shadow-blue-950/30'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                }`}
+              >
+                <Icon size={20} />
+                <span className="text-sm font-medium">
+                  {item.name}
+                </span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="border-t border-slate-800 p-4">
+          <div className="mb-3 px-3 text-xs text-slate-400">
+            Rol:{' '}
+            {userRole === 'administrador'
+              ? 'Administrador'
+              : 'Operador'}
+          </div>
+
+          <button
+            onClick={logout}
+            className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-slate-300 hover:bg-slate-800"
+          >
+            <LogOut size={20} />
+            <span className="text-sm">Cerrar sesión</span>
+          </button>
+        </div>
+      </aside>
+
+      {sidebarOpen && (
+        <button
+          aria-label="Cerrar menú"
+          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 z-30 bg-black/40 md:hidden"
+        />
+      )}
+
+      <section className="min-h-screen md:pl-64">
+        <header className="flex h-20 items-center justify-between border-b border-slate-200 bg-white px-6 md:px-10">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setSidebarOpen(true)}
+              className="rounded-lg p-2 hover:bg-slate-100 md:hidden"
+            >
+              <Menu size={23} />
+            </button>
+
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">
+                Sistema de Logística y Transporte
+              </h2>
+
+              <p className="text-xs text-slate-500">
+                Panel de administración
+              </p>
+            </div>
+          </div>
+
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 font-bold text-blue-700">
+            {userRole === 'administrador' ? 'A' : 'O'}
+          </div>
+        </header>
+
+        <div className="p-6 md:p-10">
+          <div className="mb-8">
+            <p className="text-sm font-semibold text-blue-600">
+              BIENVENIDO
+            </p>
+
+            <h1 className="mt-2 text-3xl font-bold text-slate-900">
+              {activeModule === 'Inicio'
+                ? 'Panel principal'
+                : activeModule}
+            </h1>
+
+            <p className="mt-2 text-sm text-slate-500">
+              {activeModule === 'Inicio'
+                ? 'Selecciona un módulo para comenzar a trabajar.'
+                : `Área de trabajo del módulo ${activeModule}.`}
+            </p>
+          </div>
+
+          {activeModule === 'Inicio' ? (
+            <div className="grid gap-6 lg:grid-cols-2">
+              {modules.slice(1).map((item) => {
+                const Icon = item.icon;
+
+                return (
+                  <button
+                    key={item.name}
+                    onClick={() => openModule(item.name)}
+                    className="rounded-2xl border border-slate-200 bg-white p-7 text-left shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+                  >
+                    <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
+                      <Icon size={28} />
+                    </div>
+
+                    <h3 className="text-xl font-bold text-slate-900">
+                      {item.name}
+                    </h3>
+
+                    <p className="mt-2 text-sm text-slate-500">
+                      {item.name === 'LOGÍSTICA'
+                        ? 'Gestión de operaciones logísticas.'
+                        : 'Entrar al módulo de transporte.'}
+                    </p>
+
+                    <div className="mt-7 flex items-center justify-between">
+                      <span className="text-xs text-slate-400">
+                        Módulo del sistema
+                      </span>
+
+                      <ChevronRight
+                        size={20}
+                        className="text-slate-400"
+                      />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
+      </section>
+    </main>
   );
 }
