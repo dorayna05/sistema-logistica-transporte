@@ -53,32 +53,51 @@ export default function Home() {
     setError('');
     setLoading(true);
 
-    const { error: loginError } =
-      await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
+    try {
+      const { data, error: loginError } =
+        await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
 
-    if (loginError) {
-      setError(loginError.message);
+      if (loginError) {
+        setError(`Error de autenticación: ${loginError.message}`);
+        return;
+      }
+
+      if (!data.user) {
+        setError('Supabase no devolvió un usuario.');
+        return;
+      }
+
+      const { data: role, error: roleError } =
+        await supabase.rpc('obtener_rol_usuario');
+
+      if (roleError) {
+        setError(`Error al consultar el rol: ${roleError.message}`);
+        await supabase.auth.signOut();
+        return;
+      }
+
+      if (!role) {
+        setError('El usuario no tiene un rol registrado.');
+        await supabase.auth.signOut();
+        return;
+      }
+
+      setUserRole(role);
+      setLoggedIn(true);
+      setSessionChecked(true);
+
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Error inesperado al iniciar sesión.'
+      );
+    } finally {
       setLoading(false);
-      return;
     }
-
-    const { data: role, error: roleError } =
-      await supabase.rpc('obtener_rol_usuario');
-
-    if (roleError || !role) {
-      await supabase.auth.signOut();
-      setError('No se pudo verificar el rol de este usuario.');
-      setLoading(false);
-      return;
-    }
-
-    setUserRole(role);
-    setLoggedIn(true);
-    setSessionChecked(true);
-    setLoading(false);
   }
 
   async function logout() {
@@ -149,7 +168,7 @@ export default function Home() {
           </div>
 
           {error && (
-            <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600">
+            <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600 break-words">
               {error}
             </p>
           )}
