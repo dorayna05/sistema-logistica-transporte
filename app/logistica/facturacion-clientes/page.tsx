@@ -22,7 +22,7 @@ type Operacion = {
   transportista: string;
 };
 
-const CLAVE_OPERACIONES = 'sistema-logistica-detalle-diario-v1';
+const CLAVE_OPERACIONES = 'sistema-logistica-detalle-diario1';
 
 export default function FacturacionClientesPage() {
   const router = useRouter();

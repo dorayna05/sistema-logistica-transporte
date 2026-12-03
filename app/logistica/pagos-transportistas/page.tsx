@@ -1,442 +1,359 @@
 
-"use client";
+'use client';
 
-import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
-
-type Tarifa = {
-  id: string;
-  cliente: string;
-  tipoServicio: string;
-  destino: string;
-  pagoTransportista: number;
-};
+import { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  ArrowLeft,
+  CalendarDays,
+  Printer,
+  Search,
+  FileText,
+} from 'lucide-react';
 
 type Operacion = {
-  id: string;
+  id: number;
   fecha: string;
   cliente: string;
-  tipoServicio: string;
   contenedor: string;
-  origen: string;
-  destino: string;
   transportista: string;
 };
 
-type CombustibleViaje = {
-  galones: number;
-  precioGalon: number;
-};
+const CLAVE_OPERACIONES = 'sistema-logistica-detalle-diario-v1';
 
-type CombustibleGuardado = {
-  [operacionId: string]: CombustibleViaje;
-};
+export default function ReporteLogisticaPage() {
+  const router = useRouter();
 
-const KEY_TARIFAS = "sistema-logistica-clientes-tarifas-v1";
-const KEY_OPERACIONES = "sistema-logistica-detalle-diario-v1";
-const KEY_COMBUSTIBLE = "sistema-logistica-combustible-transportistas-v1";
-
-const normalizar = (valor: string | undefined) =>
-  (valor || "").trim().toLowerCase();
-
-const moneda = (valor: number) =>
-  new Intl.NumberFormat("es-DO", {
-    style: "currency",
-    currency: "DOP",
-    minimumFractionDigits: 2,
-  }).format(valor || 0);
-
-const numero = (valor: string) => {
-  const resultado = Number(valor);
-  return Number.isFinite(resultado) && resultado >= 0 ? resultado : 0;
-};
-
-export default function PagosTransportistasPage() {
-  const [tarifas, setTarifas] = useState<Tarifa[]>([]);
   const [operaciones, setOperaciones] = useState<Operacion[]>([]);
-  const [combustible, setCombustible] = useState<CombustibleGuardado>({});
+  const [fechaInicio, setFechaInicio] = useState('');
+  const [fechaFin, setFechaFin] = useState('');
+  const [transportista, setTransportista] = useState('Todos');
   const [cargado, setCargado] = useState(false);
-
-  const [transportistaSeleccionado, setTransportistaSeleccionado] =
-    useState("");
 
   useEffect(() => {
     try {
-      const tarifasGuardadas = localStorage.getItem(KEY_TARIFAS);
-      const operacionesGuardadas = localStorage.getItem(KEY_OPERACIONES);
-      const combustibleGuardado = localStorage.getItem(KEY_COMBUSTIBLE);
+      const guardado = localStorage.getItem(CLAVE_OPERACIONES);
 
-      if (tarifasGuardadas) {
-        const datos = JSON.parse(tarifasGuardadas);
-        setTarifas(Array.isArray(datos) ? datos : []);
-      }
-
-      if (operacionesGuardadas) {
-        const datos = JSON.parse(operacionesGuardadas);
-        setOperaciones(Array.isArray(datos) ? datos : []);
-      }
-
-      if (combustibleGuardado) {
-        const datos = JSON.parse(combustibleGuardado);
-        setCombustible(datos && typeof datos === "object" ? datos : {});
+      if (guardado) {
+        setOperaciones(JSON.parse(guardado));
       }
     } catch (error) {
-      console.error("Error al cargar los datos:", error);
+      console.error('Error al cargar las operaciones:', error);
     }
 
     setCargado(true);
   }, []);
 
-  useEffect(() => {
-    if (cargado) {
-      localStorage.setItem(KEY_COMBUSTIBLE, JSON.stringify(combustible));
-    }
-  }, [combustible, cargado]);
-
-  // Transportistas de Detalle diario, sin duplicados por mayúsculas/minúsculas.
   const transportistas = useMemo(() => {
-    const lista: string[] = [];
-
-    operaciones.forEach((operacion) => {
-      const nombre = operacion.transportista?.trim();
-
-      if (
-        nombre &&
-        !lista.some(
-          (existente) => normalizar(existente) === normalizar(nombre)
-        )
-      ) {
-        lista.push(nombre);
-      }
-    });
-
-    return lista.sort((a, b) => a.localeCompare(b, "es"));
+    return Array.from(
+      new Set(
+        operaciones
+          .map((op) => op.transportista?.trim())
+          .filter((nombre): nombre is string => Boolean(nombre))
+      )
+    ).sort((a, b) => a.localeCompare(b));
   }, [operaciones]);
 
-  // Viajes del transportista seleccionado.
-  const viajes = useMemo(() => {
-    if (!transportistaSeleccionado) return [];
-
+  const operacionesFiltradas = useMemo(() => {
     return operaciones
-      .filter(
-        (operacion) =>
-          normalizar(operacion.transportista) ===
-          normalizar(transportistaSeleccionado)
-      )
-      .sort((a, b) => b.fecha.localeCompare(a.fecha));
-  }, [operaciones, transportistaSeleccionado]);
+      .filter((op) => {
+        const dentroFechaInicio =
+          !fechaInicio || op.fecha >= fechaInicio;
 
-  // Busca la tarifa correspondiente a cada viaje.
-  function obtenerPagoViaje(operacion: Operacion) {
-    const tarifa = tarifas.find(
-      (item) =>
-        normalizar(item.cliente) === normalizar(operacion.cliente) &&
-        normalizar(item.tipoServicio) ===
-          normalizar(operacion.tipoServicio) &&
-        normalizar(item.destino) === normalizar(operacion.destino)
-    );
+        const dentroFechaFin =
+          !fechaFin || op.fecha <= fechaFin;
 
-    return tarifa ? Number(tarifa.pagoTransportista) || 0 : 0;
-  }
+        const coincideTransportista =
+          transportista === 'Todos' ||
+          op.transportista === transportista;
 
-  function obtenerCombustible(operacionId: string) {
-    return combustible[operacionId] || {
-      galones: 0,
-      precioGalon: 0,
-    };
-  }
+        return (
+          dentroFechaInicio &&
+          dentroFechaFin &&
+          coincideTransportista
+        );
+      })
+      .sort((a, b) => {
+        const comparacion =
+          (a.transportista || '').localeCompare(
+            b.transportista || ''
+          );
 
-  function actualizarCombustible(
-    operacionId: string,
-    campo: keyof CombustibleViaje,
-    valor: number
-  ) {
-    setCombustible((actual) => ({
-      ...actual,
-      [operacionId]: {
-        ...actual[operacionId],
-        galones: actual[operacionId]?.galones || 0,
-        precioGalon: actual[operacionId]?.precioGalon || 0,
-        [campo]: valor,
-      },
-    }));
-  }
+        if (comparacion !== 0) return comparacion;
 
-  const resumen = useMemo(() => {
-    return viajes.reduce(
-      (total, operacion) => {
-        const pago = obtenerPagoViaje(operacion);
-        const datosCombustible = combustible[operacion.id] || {
-          galones: 0,
-          precioGalon: 0,
-        };
+        return a.fecha.localeCompare(b.fecha);
+      });
+  }, [operaciones, fechaInicio, fechaFin, transportista]);
 
-        const descuento =
-          Number(datosCombustible.galones || 0) *
-          Number(datosCombustible.precioGalon || 0);
+  const grupos = useMemo(() => {
+    const agrupados: Record<string, Operacion[]> = {};
 
-        total.bruto += pago;
-        total.galones += Number(datosCombustible.galones || 0);
-        total.descuento += descuento;
-        total.aPagar += pago - descuento;
+    operacionesFiltradas.forEach((op) => {
+      const nombre = op.transportista?.trim() || 'Sin transportista';
 
-        return total;
-      },
-      {
-        bruto: 0,
-        galones: 0,
-        descuento: 0,
-        aPagar: 0,
+      if (!agrupados[nombre]) {
+        agrupados[nombre] = [];
       }
+
+      agrupados[nombre].push(op);
+    });
+
+    return Object.entries(agrupados);
+  }, [operacionesFiltradas]);
+
+  function limpiarFiltros() {
+    setFechaInicio('');
+    setFechaFin('');
+    setTransportista('Todos');
+  }
+
+  function imprimirReporte() {
+    if (operacionesFiltradas.length === 0) {
+      alert('No hay registros para imprimir.');
+      return;
+    }
+
+    window.print();
+  }
+
+  if (!cargado) {
+    return (
+      <div className="p-8 text-center text-gray-500">
+        Cargando reporte...
+      </div>
     );
-  }, [viajes, tarifas, combustible]);
+  }
 
   return (
-    <main className="min-h-screen bg-slate-50 p-4 md:p-8">
-      <div className="mx-auto max-w-7xl space-y-6">
-        <div>
-          <Link
-            href="/logistica"
-            className="mb-3 inline-flex items-center gap-2 text-sm text-slate-500 hover:text-slate-900"
-          >
-            <ArrowLeft size={16} />
-            Volver a Logística
-          </Link>
+    <div className="min-h-screen bg-gray-100 p-4 md:p-8">
+      <div className="mx-auto max-w-6xl">
 
-          <h1 className="text-2xl font-bold text-slate-900">
-            Pago por transportista
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Consulta de viajes, combustible y total a pagar por transportista.
-          </p>
+        <div className="mb-6 flex items-center gap-3 print:hidden">
+          <button
+            onClick={() => router.back()}
+            className="rounded-lg border border-gray-300 bg-white p-2 text-gray-700 hover:bg-gray-50"
+          >
+            <ArrowLeft size={20} />
+          </button>
+
+          <div>
+            <h1 className="text-2xl font-bold text-[#183451]">
+              Reporte de Logística
+            </h1>
+            <p className="text-sm text-gray-500">
+              Listado conjunto por transportistas
+            </p>
+          </div>
         </div>
 
-        {!transportistaSeleccionado ? (
-          <section className="rounded-2xl border border-slate-200 bg-white p-5">
-            <div className="mb-5">
-              <h2 className="text-lg font-semibold text-slate-900">
-                Transportistas con viajes
-              </h2>
-              <p className="mt-1 text-sm text-slate-500">
-                Selecciona un transportista para consultar sus viajes.
-              </p>
+        <div className="mb-6 rounded-xl border border-gray-200 bg-white p-5 shadow-sm print:hidden">
+          <div className="mb-4 flex items-center gap-2">
+            <CalendarDays className="text-[#183451]" size={20} />
+            <h2 className="font-semibold text-[#183451]">
+              Filtrar por fechas
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">
+                Fecha inicial
+              </label>
+              <input
+                type="date"
+                value={fechaInicio}
+                onChange={(e) => setFechaInicio(e.target.value)}
+                className="w-full rounded-lg border border-gray-300 p-2.5 outline-none focus:border-[#183451]"
+              />
             </div>
 
-            <select
-              value={transportistaSeleccionado}
-              onChange={(e) => setTransportistaSeleccionado(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none focus:border-slate-400"
-            >
-              <option value="">Seleccionar transportista...</option>
-              {transportistas.map((nombre) => (
-                <option key={normalizar(nombre)} value={nombre}>
-                  {nombre}
-                </option>
-              ))}
-            </select>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">
+                Fecha final
+              </label>
+              <input
+                type="date"
+                value={fechaFin}
+                onChange={(e) => setFechaFin(e.target.value)}
+                className="w-full rounded-lg border border-gray-300 p-2.5 outline-none focus:border-[#183451]"
+              />
+            </div>
 
-            {transportistas.length === 0 && (
-              <p className="py-8 text-center text-sm text-slate-400">
-                No hay transportistas con viajes registrados.
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">
+                Transportista
+              </label>
+              <select
+                value={transportista}
+                onChange={(e) => setTransportista(e.target.value)}
+                className="w-full rounded-lg border border-gray-300 bg-white p-2.5 outline-none focus:border-[#183451]"
+              >
+                <option value="Todos">Todos los transportistas</option>
+                {transportistas.map((nombre) => (
+                  <option key={nombre} value={nombre}>
+                    {nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <button
+              onClick={() => {}}
+              className="flex items-center gap-2 rounded-lg bg-[#183451] px-5 py-2.5 font-medium text-white"
+            >
+              <Search size={18} />
+              Filtrar
+            </button>
+
+            <button
+              onClick={limpiarFiltros}
+              className="rounded-lg border border-gray-300 px-5 py-2.5 font-medium text-gray-700 hover:bg-gray-50"
+            >
+              Limpiar filtros
+            </button>
+
+            <button
+              onClick={imprimirReporte}
+              disabled={operacionesFiltradas.length === 0}
+              className="ml-auto flex items-center gap-2 rounded-lg bg-green-700 px-5 py-2.5 font-medium text-white hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Printer size={18} />
+              Imprimir todo
+            </button>
+          </div>
+        </div>
+
+        <div className="mb-4 flex items-center justify-between print:hidden">
+          <div className="flex items-center gap-2 text-sm text-gray-600">
+            <FileText size={18} />
+            <span>
+              {operacionesFiltradas.length} viajes encontrados
+            </span>
+          </div>
+          <span className="text-sm font-medium text-[#183451]">
+            {grupos.length} transportistas
+          </span>
+        </div>
+
+        <div id="reporte-impresion" className="rounded-xl bg-white p-5 shadow-sm md:p-8 print:rounded-none print:p-0 print:shadow-none">
+          <div className="mb-6 text-center">
+            <h2 className="text-xl font-bold text-[#183451]">
+              REPORTE GENERAL DE LOGÍSTICA
+            </h2>
+            <p className="mt-1 text-sm text-gray-600">
+              Listado conjunto de viajes por transportista
+            </p>
+
+            {(fechaInicio || fechaFin) && (
+              <p className="mt-2 text-sm text-gray-600">
+                Período: {fechaInicio || 'Inicio'} al {fechaFin || 'Actualidad'}
               </p>
             )}
-          </section>
-        ) : (
-          <>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <button
-                  onClick={() => setTransportistaSeleccionado("")}
-                  className="mb-2 text-sm font-medium text-slate-500 hover:text-slate-900"
-                >
-                  ← Volver a transportistas
-                </button>
-                <h2 className="text-xl font-bold text-slate-900">
-                  {transportistaSeleccionado}
-                </h2>
-                <p className="text-sm text-slate-500">
-                  {viajes.length}{" "}
-                  {viajes.length === 1
-                    ? "viaje registrado"
-                    : "viajes registrados"}
-                </p>
-              </div>
+          </div>
+
+          {grupos.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-gray-300 p-10 text-center text-gray-500 print:hidden">
+              No hay registros para los filtros seleccionados.
             </div>
+          ) : (
+            <div>
+              {grupos.map(([nombre, registros]) => (
+                <section
+                  key={nombre}
+                  className="mb-5 break-inside-avoid"
+                >
+                  <h3 className="mb-2 border-b-2 border-[#183451] bg-gray-100 px-3 py-2 font-bold text-[#183451] print:bg-gray-100">
+                    {nombre}
+                  </h3>
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-5">
-              <div className="mb-5">
-                <h3 className="text-lg font-semibold text-slate-900">
-                  Detalle de viajes
-                </h3>
-                <p className="mt-1 text-sm text-slate-500">
-                  Introduce los galones y el precio por galón de cada viaje.
-                  El descuento y el total se calcularán automáticamente.
-                </p>
-              </div>
+                  <table className="w-full border-collapse text-sm">
+                    <thead>
+                      <tr className="bg-gray-50">
+                        <th className="w-1/2 border border-gray-300 px-3 py-2 text-left">
+                          CLIENTE
+                        </th>
+                        <th className="w-1/2 border border-gray-300 px-3 py-2 text-left">
+                          CONTENEDOR
+                        </th>
+                      </tr>
+                    </thead>
 
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[1150px] text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-slate-200 text-slate-500">
-                      <th className="px-3 py-3 font-medium">Fecha</th>
-                      <th className="px-3 py-3 font-medium">Cliente</th>
-                      <th className="px-3 py-3 font-medium">Contenedor</th>
-                      <th className="px-3 py-3 font-medium">Pago x viaje</th>
-                      <th className="px-3 py-3 font-medium">Galones</th>
-                      <th className="px-3 py-3 font-medium">Precio x galón</th>
-                      <th className="px-3 py-3 font-medium">
-                        Descuento combustible
-                      </th>
-                      <th className="px-3 py-3 font-medium">Total a pagar</th>
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {viajes.map((operacion) => {
-                      const pago = obtenerPagoViaje(operacion);
-                      const datos = obtenerCombustible(operacion.id);
-                      const descuento = datos.galones * datos.precioGalon;
-                      const total = pago - descuento;
-
-                      const tieneTarifa = tarifas.some(
-                        (item) =>
-                          normalizar(item.cliente) ===
-                            normalizar(operacion.cliente) &&
-                          normalizar(item.tipoServicio) ===
-                            normalizar(operacion.tipoServicio) &&
-                          normalizar(item.destino) ===
-                            normalizar(operacion.destino)
-                      );
-
-                      return (
-                        <tr
-                          key={operacion.id}
-                          className="border-b border-slate-100 last:border-0"
-                        >
-                          <td className="whitespace-nowrap px-3 py-4">
-                            {operacion.fecha}
+                    <tbody>
+                      {registros.map((op) => (
+                        <tr key={op.id}>
+                          <td className="border border-gray-300 px-3 py-2">
+                            {op.cliente}
                           </td>
-                          <td className="px-3 py-4 font-medium text-slate-800">
-                            {operacion.cliente}
-                          </td>
-                          <td className="px-3 py-4">
-                            {operacion.contenedor}
-                          </td>
-                          <td className="whitespace-nowrap px-3 py-4 font-semibold">
-                            {tieneTarifa ? (
-                              moneda(pago)
-                            ) : (
-                              <span className="text-amber-600">
-                                Sin tarifa
-                              </span>
-                            )}
-                          </td>
-                          <td className="px-3 py-4">
-                            <input
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              value={datos.galones || ""}
-                              onChange={(e) =>
-                                actualizarCombustible(
-                                  operacion.id,
-                                  "galones",
-                                  numero(e.target.value)
-                                )
-                              }
-                              placeholder="0"
-                              className="w-24 rounded-lg border border-slate-200 px-2 py-2 outline-none focus:border-slate-400"
-                            />
-                          </td>
-                          <td className="px-3 py-4">
-                            <input
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              value={datos.precioGalon || ""}
-                              onChange={(e) =>
-                                actualizarCombustible(
-                                  operacion.id,
-                                  "precioGalon",
-                                  numero(e.target.value)
-                                )
-                              }
-                              placeholder="0.00"
-                              className="w-28 rounded-lg border border-slate-200 px-2 py-2 outline-none focus:border-slate-400"
-                            />
-                          </td>
-                          <td className="whitespace-nowrap px-3 py-4 font-medium text-red-600">
-                            {moneda(descuento)}
-                          </td>
-                          <td className="whitespace-nowrap px-3 py-4 font-bold text-slate-900">
-                            {moneda(total)}
+                          <td className="border border-gray-300 px-3 py-2">
+                            {op.contenedor}
                           </td>
                         </tr>
-                      );
-                    })}
+                      ))}
+                    </tbody>
+                  </table>
+                </section>
+              ))}
+            </div>
+          )}
 
-                    {viajes.length === 0 && (
-                      <tr>
-                        <td
-                          colSpan={8}
-                          className="px-3 py-12 text-center text-slate-400"
-                        >
-                          Este transportista no tiene viajes registrados.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-
-              <p className="mt-4 text-xs text-slate-400">
-                Los galones y precios se guardan automáticamente en este
-                navegador y quedan asociados a cada viaje.
-              </p>
-            </section>
-
-            <section className="rounded-2xl border border-slate-200 bg-white p-5">
-              <h3 className="mb-5 text-lg font-semibold text-slate-900">
-                Resumen total de {transportistaSeleccionado}
-              </h3>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <div className="rounded-xl bg-slate-50 p-4">
-                  <p className="text-sm text-slate-500">Total bruto</p>
-                  <p className="mt-2 text-xl font-bold text-slate-900">
-                    {moneda(resumen.bruto)}
-                  </p>
-                </div>
-
-                <div className="rounded-xl bg-slate-50 p-4">
-                  <p className="text-sm text-slate-500">Total de galones</p>
-                  <p className="mt-2 text-xl font-bold text-slate-900">
-                    {resumen.galones.toLocaleString("es-DO", {
-                      maximumFractionDigits: 2,
-                    })}{" "}
-                    gls
-                  </p>
-                </div>
-
-                <div className="rounded-xl bg-slate-50 p-4">
-                  <p className="text-sm text-slate-500">Total descuento</p>
-                  <p className="mt-2 text-xl font-bold text-red-600">
-                    {moneda(resumen.descuento)}
-                  </p>
-                </div>
-
-                <div className="rounded-xl border border-green-200 bg-green-50 p-4">
-                  <p className="text-sm text-green-700">Total a pagar</p>
-                  <p className="mt-2 text-2xl font-bold text-green-800">
-                    {moneda(resumen.aPagar)}
-                  </p>
-                </div>
-              </div>
-            </section>
-          </>
-        )}
+          <div className="mt-6 text-right text-xs text-gray-500">
+            Total de viajes: {operacionesFiltradas.length}
+          </div>
+        </div>
       </div>
-    </main>
+
+      <style jsx global>{`
+        @media print {
+          @page {
+            size: auto;
+            margin: 12mm;
+          }
+
+          body {
+            background: white !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+
+          body * {
+            visibility: hidden;
+          }
+
+          #reporte-impresion,
+          #reporte-impresion * {
+            visibility: visible;
+          }
+
+          #reporte-impresion {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            padding: 0 !important;
+            margin: 0 !important;
+          }
+
+          .break-inside-avoid {
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
+
+          table {
+            width: 100%;
+          }
+
+          thead {
+            display: table-header-group;
+          }
+
+          tr {
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
+        }
+      `}</style>
+    </div>
   );
 }
