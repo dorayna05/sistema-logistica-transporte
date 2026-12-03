@@ -33,6 +33,21 @@ type Tarifa = {
   montoNeto: number | string;
 };
 
+type ConductorRegistro = {
+  id: number;
+  nombre: string;
+  cedula: string;
+  carnet: string;
+};
+
+type CamionRegistro = {
+  id: number;
+  marca: string;
+  modelo: string;
+  placa: string;
+  rotulo: string;
+};
+
 type OperacionTransporte = {
   id: number;
   idLogistica: number;
@@ -51,6 +66,8 @@ type OperacionTransporte = {
 const CLAVE_LOGISTICA = 'sistema-logistica-detalle-diario-v1';
 const CLAVE_TARIFAS = 'sistema-logistica-clientes-tarifas-v1';
 const CLAVE_TRANSPORTE = 'sistema-transporte-detalle-diario-v1';
+const CLAVE_CONDUCTORES = 'sistema-transporte-conductores-v1';
+const CLAVE_CAMIONES = 'sistema-transporte-camiones-v1';
 
 function normalizar(valor: string) {
   return (valor || '').trim().toLowerCase();
@@ -81,6 +98,8 @@ export default function DetalleDiarioTransportePage() {
     OperacionLogistica[]
   >([]);
   const [tarifas, setTarifas] = useState<Tarifa[]>([]);
+  const [conductores, setConductores] = useState<ConductorRegistro[]>([]);
+  const [camiones, setCamiones] = useState<CamionRegistro[]>([]);
   const [cargando, setCargando] = useState(true);
   const [busqueda, setBusqueda] = useState('');
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
@@ -102,6 +121,8 @@ export default function DetalleDiarioTransportePage() {
       const operacionesGuardadas = localStorage.getItem(CLAVE_LOGISTICA);
       const tarifasGuardadas = localStorage.getItem(CLAVE_TARIFAS);
       const transporteGuardado = localStorage.getItem(CLAVE_TRANSPORTE);
+      const conductoresGuardados = localStorage.getItem(CLAVE_CONDUCTORES);
+      const camionesGuardados = localStorage.getItem(CLAVE_CAMIONES);
 
       const operaciones = operacionesGuardadas
         ? (JSON.parse(operacionesGuardadas) as OperacionLogistica[])
@@ -113,6 +134,14 @@ export default function DetalleDiarioTransportePage() {
 
       const registrosGuardados = transporteGuardado
         ? (JSON.parse(transporteGuardado) as OperacionTransporte[])
+        : [];
+
+      const conductoresCargados = conductoresGuardados
+        ? (JSON.parse(conductoresGuardados) as ConductorRegistro[])
+        : [];
+
+      const camionesCargados = camionesGuardados
+        ? (JSON.parse(camionesGuardados) as CamionRegistro[])
         : [];
 
       const operacionesPropias = operaciones.filter(
@@ -148,6 +177,8 @@ export default function DetalleDiarioTransportePage() {
       setOperacionesLogistica(operacionesPropias);
       setTarifas(tarifasCargadas);
       setRegistros(registrosActualizados);
+      setConductores(conductoresCargados);
+      setCamiones(camionesCargados);
 
       localStorage.setItem(
         CLAVE_TRANSPORTE,
@@ -195,8 +226,15 @@ export default function DetalleDiarioTransportePage() {
     setTipoServicio(registro.tipoServicio);
     setPrecioViaje(registro.precioViaje);
     setConductor(registro.conductor);
-    setCamion(registro.camion);
-    setRotulo(registro.rotulo);
+
+    const camionRegistrado = camiones.find(
+      (item) =>
+        normalizar(item.placa) === normalizar(registro.camion) ||
+        normalizar(item.rotulo) === normalizar(registro.camion)
+    );
+
+    setCamion(camionRegistrado ? camionRegistrado.placa : registro.camion);
+    setRotulo(camionRegistrado ? camionRegistrado.rotulo : registro.rotulo);
     setMostrarFormulario(true);
   }
 
@@ -204,7 +242,7 @@ export default function DetalleDiarioTransportePage() {
     e.preventDefault();
 
     if (!conductor.trim() || !camion.trim()) {
-      alert('Completa el conductor y el camión asignado.');
+      alert('Selecciona el conductor y el camión asignado.');
       return;
     }
 
@@ -242,6 +280,8 @@ export default function DetalleDiarioTransportePage() {
     try {
       const operacionesGuardadas = localStorage.getItem(CLAVE_LOGISTICA);
       const tarifasGuardadas = localStorage.getItem(CLAVE_TARIFAS);
+      const conductoresGuardados = localStorage.getItem(CLAVE_CONDUCTORES);
+      const camionesGuardados = localStorage.getItem(CLAVE_CAMIONES);
 
       const operaciones = operacionesGuardadas
         ? (JSON.parse(operacionesGuardadas) as OperacionLogistica[])
@@ -249,6 +289,14 @@ export default function DetalleDiarioTransportePage() {
 
       const tarifasCargadas = tarifasGuardadas
         ? (JSON.parse(tarifasGuardadas) as Tarifa[])
+        : [];
+
+      const conductoresCargados = conductoresGuardados
+        ? (JSON.parse(conductoresGuardados) as ConductorRegistro[])
+        : [];
+
+      const camionesCargados = camionesGuardados
+        ? (JSON.parse(camionesGuardados) as CamionRegistro[])
         : [];
 
       const operacionesPropias = operaciones.filter(
@@ -291,6 +339,8 @@ export default function DetalleDiarioTransportePage() {
 
       setOperacionesLogistica(operacionesPropias);
       setTarifas(tarifasCargadas);
+      setConductores(conductoresCargados);
+      setCamiones(camionesCargados);
 
       alert(
         agregadas > 0
@@ -623,28 +673,57 @@ export default function DetalleDiarioTransportePage() {
                     <label className="mb-2 block text-sm font-semibold text-slate-700">
                       Conductor
                     </label>
-                    <input
-                      type="text"
+                    <select
                       value={conductor}
                       onChange={(e) => setConductor(e.target.value)}
-                      placeholder="Nombre del conductor"
                       required
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
-                    />
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+                    >
+                      <option value="">Seleccionar conductor</option>
+                      {conductor &&
+                        !conductores.some(
+                          (item) => item.nombre === conductor
+                        ) && (
+                          <option value={conductor}>{conductor}</option>
+                        )}
+                      {conductores.map((item) => (
+                        <option key={item.id} value={item.nombre}>
+                          {item.nombre}
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
                   <div>
                     <label className="mb-2 block text-sm font-semibold text-slate-700">
                       Camión
                     </label>
-                    <input
-                      type="text"
+                    <select
                       value={camion}
-                      onChange={(e) => setCamion(e.target.value)}
-                      placeholder="Camión o placa"
+                      onChange={(e) => {
+                        const seleccionado = camiones.find(
+                          (item) => item.placa === e.target.value
+                        );
+
+                        setCamion(e.target.value);
+                        setRotulo(seleccionado?.rotulo || '');
+                      }}
                       required
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
-                    />
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+                    >
+                      <option value="">Seleccionar camión</option>
+                      {camion &&
+                        !camiones.some(
+                          (item) => item.placa === camion
+                        ) && (
+                          <option value={camion}>{camion}</option>
+                        )}
+                      {camiones.map((item) => (
+                        <option key={item.id} value={item.placa}>
+                          {item.placa} — {item.marca} {item.modelo}
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
                   <div className="md:col-span-2">
@@ -654,9 +733,9 @@ export default function DetalleDiarioTransportePage() {
                     <input
                       type="text"
                       value={rotulo}
-                      onChange={(e) => setRotulo(e.target.value)}
-                      placeholder="Rótulo del camión"
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+                      readOnly
+                      placeholder="Se completa al seleccionar el camión"
+                      className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 outline-none"
                     />
                   </div>
                 </div>
