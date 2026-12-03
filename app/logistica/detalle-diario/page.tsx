@@ -59,10 +59,15 @@ type AsignacionAnterior = {
   conductorId: string;
 };
 
+type TarifaCliente = {
+  cliente?: string;
+};
+
 const CLAVE_OPERACIONES = 'sistema-logistica-detalle-diario-v1';
 const CLAVE_TRANSPORTISTAS = 'sistema-logistica-transportistas-v1';
 const CLAVE_ASIGNACIONES = 'sistema-logistica-asignaciones-v1';
 const CLAVE_CATALOGOS = 'sistema-logistica-catalogos-v1';
+const CLAVE_CLIENTES_TARIFAS = 'sistema-logistica-clientes-tarifas-v1';
 
 const TIPOS_SERVICIO = ['Viaje', 'Retorno', 'Movimiento'];
 
@@ -192,6 +197,7 @@ export default function DetalleDiarioPage() {
   const [operaciones, setOperaciones] = useState<Operacion[]>([]);
   const [transportistas, setTransportistas] = useState<Transportista[]>([]);
   const [catalogos, setCatalogos] = useState<Record<string, string[]>>({});
+  const [clientesRegistrados, setClientesRegistrados] = useState<string[]>([]);
   const [datosCargados, setDatosCargados] = useState(false);
 
   const [busqueda, setBusqueda] = useState('');
@@ -217,6 +223,7 @@ export default function DetalleDiarioPage() {
       const transportistasGuardados = localStorage.getItem(CLAVE_TRANSPORTISTAS);
       const asignacionesGuardadas = localStorage.getItem(CLAVE_ASIGNACIONES);
       const catalogosGuardados = localStorage.getItem(CLAVE_CATALOGOS);
+      const tarifasGuardadas = localStorage.getItem(CLAVE_CLIENTES_TARIFAS);
 
       const operacionesCargadas: Operacion[] = guardadas
         ? JSON.parse(guardadas)
@@ -233,6 +240,18 @@ export default function DetalleDiarioPage() {
       const catalogosCargados: Record<string, string[]> = catalogosGuardados
         ? JSON.parse(catalogosGuardados)
         : {};
+
+      const tarifasCargadas: TarifaCliente[] = tarifasGuardadas
+        ? JSON.parse(tarifasGuardadas)
+        : [];
+
+      const clientesDeTarifas = Array.isArray(tarifasCargadas)
+        ? tarifasCargadas.reduce(
+            (lista: string[], tarifa) =>
+              agregarSinDuplicar(lista, tarifa.cliente ?? ''),
+            []
+          )
+        : [];
 
       const operacionesConAsignacion = operacionesCargadas.map((operacion) => {
         const asignacion = asignacionesAnteriores.find(
@@ -253,6 +272,7 @@ export default function DetalleDiarioPage() {
       setOperaciones(operacionesConAsignacion);
       setTransportistas(transportistasCargados);
       setCatalogos(catalogosCargados);
+      setClientesRegistrados(clientesDeTarifas);
     } catch (error) {
       console.error('No se pudieron cargar los registros:', error);
       alert('Ocurrió un problema al cargar los registros guardados.');
@@ -298,14 +318,19 @@ export default function DetalleDiarioPage() {
   const camionesDisponibles = transportistaSeleccionado?.camiones ?? [];
   const conductoresDisponibles = transportistaSeleccionado?.conductores ?? [];
 
-  const clientesDisponibles = useMemo(
-    () =>
-      operaciones.reduce(
-        (lista, item) => agregarSinDuplicar(lista, item.cliente),
-        [...(catalogos.clientes ?? [])]
-      ),
-    [operaciones, catalogos]
-  );
+  const clientesDisponibles = useMemo(() => {
+    let lista = [...clientesRegistrados];
+
+    (catalogos.clientes ?? []).forEach((item) => {
+      lista = agregarSinDuplicar(lista, item);
+    });
+
+    operaciones.forEach((item) => {
+      lista = agregarSinDuplicar(lista, item.cliente);
+    });
+
+    return lista;
+  }, [clientesRegistrados, operaciones, catalogos]);
 
   const contenedoresDisponibles = useMemo(
     () =>
