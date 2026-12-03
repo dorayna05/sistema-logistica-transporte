@@ -83,6 +83,7 @@ function agregarSinDuplicar(lista: string[], valor: string) {
 
 function resolverValor(valor: string, opciones: string[]) {
   const limpio = valor.trim();
+
   return opciones.find(
     (item) => normalizar(item) === normalizar(limpio)
   ) ?? limpio;
@@ -110,6 +111,7 @@ function CampoSelector({
 
     [...opciones, ...(valor ? [valor] : [])].forEach((item) => {
       const limpio = item.trim();
+
       if (
         limpio &&
         !resultado.some(
@@ -202,6 +204,7 @@ export default function DetalleDiarioPage() {
   const [contenedor, setContenedor] = useState('');
   const [origen, setOrigen] = useState('');
   const [destino, setDestino] = useState('');
+  const [transportistaNombre, setTransportistaNombre] = useState('');
   const [transportistaId, setTransportistaId] = useState('');
   const [camionId, setCamionId] = useState('');
   const [conductorId, setConductorId] = useState('');
@@ -348,6 +351,7 @@ export default function DetalleDiarioPage() {
     setContenedor('');
     setOrigen('');
     setDestino('');
+    setTransportistaNombre('');
     setTransportistaId('');
     setCamionId('');
     setConductorId('');
@@ -360,16 +364,15 @@ export default function DetalleDiarioPage() {
   }
 
   function seleccionarTransportista(nombre: string) {
+    const nombreFinal = resolverValor(nombre, transportistasDisponibles);
+
+    setTransportistaNombre(nombreFinal);
+
     const existente = transportistas.find(
-      (item) => normalizar(item.nombre) === normalizar(nombre)
+      (item) => normalizar(item.nombre) === normalizar(nombreFinal)
     );
 
-    if (existente) {
-      setTransportistaId(existente.id);
-    } else {
-      setTransportistaId('');
-    }
-
+    setTransportistaId(existente?.id ?? '');
     setCamionId('');
     setConductorId('');
   }
@@ -388,6 +391,7 @@ export default function DetalleDiarioPage() {
     setContenedor(operacion.contenedor);
     setOrigen(operacion.origen);
     setDestino(operacion.destino);
+    setTransportistaNombre(transportistaExistente?.nombre ?? operacion.transportista);
     setTransportistaId(transportistaExistente?.id ?? '');
     setCamionId(operacion.camionId ?? '');
     setConductorId(operacion.conductorId ?? '');
@@ -442,7 +446,7 @@ export default function DetalleDiarioPage() {
       !contenedor.trim() ||
       !origen.trim() ||
       !destino.trim() ||
-      (!transportistaId && !transportistaNombre.trim())
+      !transportistaNombre.trim()
     ) {
       alert('Completa todos los campos antes de registrar.');
       return;
@@ -478,9 +482,10 @@ export default function DetalleDiarioPage() {
       TIPOS_SERVICIO
     );
 
-    const transportistaNombreFinal = transportistaId
-      ? transportistas.find((item) => item.id === transportistaId)?.nombre ?? ''
-      : resolverValor(transportistaNombre, transportistasDisponibles);
+    const transportistaNombreFinal = resolverValor(
+      transportistaNombre,
+      transportistasDisponibles
+    );
 
     const idTransportistaFinal =
       transportistaId ||
@@ -620,9 +625,6 @@ export default function DetalleDiarioPage() {
       year: '2-digit',
     }).format(fechaLocal);
   };
-
-  const transportistaNombre =
-    transportistas.find((item) => item.id === transportistaId)?.nombre ?? '';
 
   const camionSeleccionado = camionesDisponibles.find(
     (item) => item.id === camionId

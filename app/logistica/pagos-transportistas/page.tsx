@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Search, Users, ArrowLeftRight } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 
 type Tarifa = {
@@ -60,7 +60,6 @@ export default function PagosTransportistasPage() {
 
   const [transportistaSeleccionado, setTransportistaSeleccionado] =
     useState("");
-  const [busqueda, setBusqueda] = useState("");
 
   useEffect(() => {
     try {
@@ -95,20 +94,25 @@ export default function PagosTransportistasPage() {
     }
   }, [combustible, cargado]);
 
-  // Transportistas que aparecen en Detalle diario.
+  // Transportistas de Detalle diario, sin duplicados por mayúsculas/minúsculas.
   const transportistas = useMemo(() => {
-    return Array.from(
-      new Set(
-        operaciones
-          .map((operacion) => operacion.transportista?.trim())
-          .filter((nombre): nombre is string => Boolean(nombre))
-      )
-    ).sort((a, b) => a.localeCompare(b));
-  }, [operaciones]);
+    const lista: string[] = [];
 
-  const transportistasFiltrados = transportistas.filter((nombre) =>
-    normalizar(nombre).includes(normalizar(busqueda))
-  );
+    operaciones.forEach((operacion) => {
+      const nombre = operacion.transportista?.trim();
+
+      if (
+        nombre &&
+        !lista.some(
+          (existente) => normalizar(existente) === normalizar(nombre)
+        )
+      ) {
+        lista.push(nombre);
+      }
+    });
+
+    return lista.sort((a, b) => a.localeCompare(b, "es"));
+  }, [operaciones]);
 
   // Viajes del transportista seleccionado.
   const viajes = useMemo(() => {
@@ -210,64 +214,30 @@ export default function PagosTransportistasPage() {
 
         {!transportistaSeleccionado ? (
           <section className="rounded-2xl border border-slate-200 bg-white p-5">
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold text-slate-900">
-                  Transportistas con viajes
-                </h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  Selecciona un transportista para consultar sus viajes.
-                </p>
-              </div>
-
-              <div className="relative w-full md:w-72">
-                <Search
-                  size={17}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                />
-                <input
-                  value={busqueda}
-                  onChange={(e) => setBusqueda(e.target.value)}
-                  placeholder="Buscar transportista..."
-                  className="w-full rounded-xl border border-slate-200 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-slate-400"
-                />
-              </div>
+            <div className="mb-5">
+              <h2 className="text-lg font-semibold text-slate-900">
+                Transportistas con viajes
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Selecciona un transportista para consultar sus viajes.
+              </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {transportistasFiltrados.map((nombre) => {
-                const cantidadViajes = operaciones.filter(
-                  (op) => normalizar(op.transportista) === normalizar(nombre)
-                ).length;
+            <select
+              value={transportistaSeleccionado}
+              onChange={(e) => setTransportistaSeleccionado(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none focus:border-slate-400"
+            >
+              <option value="">Seleccionar transportista...</option>
+              {transportistas.map((nombre) => (
+                <option key={normalizar(nombre)} value={nombre}>
+                  {nombre}
+                </option>
+              ))}
+            </select>
 
-                return (
-                  <button
-                    key={nombre}
-                    onClick={() => setTransportistaSeleccionado(nombre)}
-                    className="flex items-center justify-between rounded-xl border border-slate-200 p-4 text-left transition hover:border-slate-400 hover:bg-slate-50"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="rounded-xl bg-slate-100 p-3">
-                        <Users size={20} className="text-slate-600" />
-                      </div>
-                      <div>
-                        <p className="font-semibold text-slate-900">
-                          {nombre}
-                        </p>
-                        <p className="text-xs text-slate-500">
-                          {cantidadViajes}{" "}
-                          {cantidadViajes === 1 ? "viaje" : "viajes"}
-                        </p>
-                      </div>
-                    </div>
-                    <ArrowLeftRight size={17} className="text-slate-400" />
-                  </button>
-                );
-              })}
-            </div>
-
-            {transportistasFiltrados.length === 0 && (
-              <p className="py-12 text-center text-sm text-slate-400">
+            {transportistas.length === 0 && (
+              <p className="py-8 text-center text-sm text-slate-400">
                 No hay transportistas con viajes registrados.
               </p>
             )}
@@ -286,7 +256,10 @@ export default function PagosTransportistasPage() {
                   {transportistaSeleccionado}
                 </h2>
                 <p className="text-sm text-slate-500">
-                  {viajes.length} {viajes.length === 1 ? "viaje registrado" : "viajes registrados"}
+                  {viajes.length}{" "}
+                  {viajes.length === 1
+                    ? "viaje registrado"
+                    : "viajes registrados"}
                 </p>
               </div>
             </div>
@@ -312,7 +285,9 @@ export default function PagosTransportistasPage() {
                       <th className="px-3 py-3 font-medium">Pago x viaje</th>
                       <th className="px-3 py-3 font-medium">Galones</th>
                       <th className="px-3 py-3 font-medium">Precio x galón</th>
-                      <th className="px-3 py-3 font-medium">Descuento combustible</th>
+                      <th className="px-3 py-3 font-medium">
+                        Descuento combustible
+                      </th>
                       <th className="px-3 py-3 font-medium">Total a pagar</th>
                     </tr>
                   </thead>
@@ -321,15 +296,17 @@ export default function PagosTransportistasPage() {
                     {viajes.map((operacion) => {
                       const pago = obtenerPagoViaje(operacion);
                       const datos = obtenerCombustible(operacion.id);
-                      const descuento =
-                        datos.galones * datos.precioGalon;
+                      const descuento = datos.galones * datos.precioGalon;
                       const total = pago - descuento;
 
                       const tieneTarifa = tarifas.some(
                         (item) =>
-                          normalizar(item.cliente) === normalizar(operacion.cliente) &&
-                          normalizar(item.tipoServicio) === normalizar(operacion.tipoServicio) &&
-                          normalizar(item.destino) === normalizar(operacion.destino)
+                          normalizar(item.cliente) ===
+                            normalizar(operacion.cliente) &&
+                          normalizar(item.tipoServicio) ===
+                            normalizar(operacion.tipoServicio) &&
+                          normalizar(item.destino) ===
+                            normalizar(operacion.destino)
                       );
 
                       return (
@@ -347,8 +324,12 @@ export default function PagosTransportistasPage() {
                             {operacion.contenedor}
                           </td>
                           <td className="whitespace-nowrap px-3 py-4 font-semibold">
-                            {tieneTarifa ? moneda(pago) : (
-                              <span className="text-amber-600">Sin tarifa</span>
+                            {tieneTarifa ? (
+                              moneda(pago)
+                            ) : (
+                              <span className="text-amber-600">
+                                Sin tarifa
+                              </span>
                             )}
                           </td>
                           <td className="px-3 py-4">
