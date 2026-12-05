@@ -129,20 +129,28 @@ function normalizarCamion(item: Partial<Camion>): Camion {
   };
 }
 
-function diasRestantes(fecha: string) {
-  if (!fecha) return null;
+function diasRestantes(fecha: string, fechaActual: string) {
+  if (!fecha || !fechaActual) return null;
 
-  const actual = new Date(`${hoy()}T00:00:00`);
-  const vencimiento = new Date(`${fecha}T00:00:00`);
+  const [anioActual, mesActual, diaActual] = fechaActual
+    .split('-')
+    .map(Number);
+  const [anioVencimiento, mesVencimiento, diaVencimiento] = fecha
+    .split('-')
+    .map(Number);
 
-  return Math.ceil(
-    (vencimiento.getTime() - actual.getTime()) /
-      (1000 * 60 * 60 * 24)
+  const actual = Date.UTC(anioActual, mesActual - 1, diaActual);
+  const vencimiento = Date.UTC(
+    anioVencimiento,
+    mesVencimiento - 1,
+    diaVencimiento
   );
+
+  return Math.ceil((vencimiento - actual) / (1000 * 60 * 60 * 24));
 }
 
-function textoAlerta(fecha: string) {
-  const dias = diasRestantes(fecha);
+function textoAlerta(fecha: string, fechaActual: string) {
+  const dias = diasRestantes(fecha, fechaActual);
 
   if (dias === null) return null;
   if (dias < 0) return `Vencido hace ${Math.abs(dias)} días`;
@@ -159,6 +167,7 @@ export default function CamionesPage() {
   const [busqueda, setBusqueda] = useState('');
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
   const [cargado, setCargado] = useState(false);
+  const [fechaActual, setFechaActual] = useState('');
 
   const [pagoAbierto, setPagoAbierto] = useState<{
     camionId: string;
@@ -167,12 +176,19 @@ export default function CamionesPage() {
 
   const [pagoForm, setPagoForm] = useState({
     fechaLimite: '',
-    fechaPago: hoy(),
+    fechaPago: '',
     monto: '',
     mora: '0',
   });
 
   useEffect(() => {
+    const fechaDeHoy = hoy();
+    setFechaActual(fechaDeHoy);
+    setPagoForm((actual) => ({
+      ...actual,
+      fechaPago: fechaDeHoy,
+    }));
+
     try {
       const guardados = localStorage.getItem(STORAGE_KEY);
 
@@ -227,7 +243,7 @@ export default function CamionesPage() {
         mensaje: string;
       }[] = [];
 
-      const seguro = textoAlerta(camion.vigenciaSeguro);
+      const seguro = textoAlerta(camion.vigenciaSeguro, fechaActual);
 
       if (seguro) {
         resultado.push({
@@ -239,7 +255,7 @@ export default function CamionesPage() {
         });
       }
 
-      const pagoSeguro = textoAlerta(camion.proximoPagoSeguro);
+      const pagoSeguro = textoAlerta(camion.proximoPagoSeguro, fechaActual);
 
       if (pagoSeguro) {
         resultado.push({
@@ -253,7 +269,8 @@ export default function CamionesPage() {
 
       if (camion.tieneFinanciamiento) {
         const financiamiento = textoAlerta(
-          camion.proximoPagoFinanciamiento
+          camion.proximoPagoFinanciamiento,
+          fechaActual
         );
 
         if (financiamiento) {
@@ -269,7 +286,7 @@ export default function CamionesPage() {
 
       return resultado;
     });
-  }, [camiones]);
+  }, [camiones, fechaActual]);
 
   function actualizarCampo(
     campo: keyof Formulario,
