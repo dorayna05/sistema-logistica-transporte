@@ -33,10 +33,19 @@ type CombustibleGuardado = {
   [operacionId: string]: CombustibleViaje | undefined;
 };
 
+type MarcasRDC = {
+  [operacionId: string]: {
+    cond: boolean;
+    vacio: boolean;
+    ret: boolean;
+  } | undefined;
+};
+
 const KEY_TARIFAS = "sistema-logistica-clientes-tarifas-v1";
 const KEY_OPERACIONES = "sistema-logistica-detalle-diario-v1";
 const KEY_COMBUSTIBLE =
   "sistema-logistica-combustible-transportistas-v1";
+const KEY_RDC = "sistema-logistica-recepcion-documentos-rdc-v1";
 
 const TODOS = "__todos__";
 
@@ -62,6 +71,7 @@ export default function PagosTransportistasPage() {
   const [operaciones, setOperaciones] = useState<Operacion[]>([]);
   const [combustible, setCombustible] =
     useState<CombustibleGuardado>({});
+  const [marcasRDC, setMarcasRDC] = useState<MarcasRDC>({});
   const [cargado, setCargado] = useState(false);
 
   const [transportistaSeleccionado, setTransportistaSeleccionado] =
@@ -80,6 +90,7 @@ export default function PagosTransportistasPage() {
         localStorage.getItem(KEY_OPERACIONES);
       const combustibleGuardado =
         localStorage.getItem(KEY_COMBUSTIBLE);
+      const marcasGuardadas = localStorage.getItem(KEY_RDC);
 
       if (tarifasGuardadas) {
         const datos = JSON.parse(tarifasGuardadas);
@@ -94,6 +105,13 @@ export default function PagosTransportistasPage() {
       if (combustibleGuardado) {
         const datos = JSON.parse(combustibleGuardado);
         setCombustible(
+          datos && typeof datos === "object" ? datos : {}
+        );
+      }
+
+      if (marcasGuardadas) {
+        const datos = JSON.parse(marcasGuardadas);
+        setMarcasRDC(
           datos && typeof datos === "object" ? datos : {}
         );
       }
@@ -112,6 +130,15 @@ export default function PagosTransportistasPage() {
       );
     }
   }, [combustible, cargado]);
+
+  useEffect(() => {
+    if (cargado) {
+      localStorage.setItem(
+        KEY_RDC,
+        JSON.stringify(marcasRDC)
+      );
+    }
+  }, [marcasRDC, cargado]);
 
   const transportistas = useMemo(() => {
     const lista: string[] = [];
@@ -234,6 +261,22 @@ export default function PagosTransportistasPage() {
     }));
   }
 
+  function actualizarMarcaRDC(
+    operacionId: string,
+    campo: "cond" | "vacio" | "ret",
+    marcado: boolean
+  ) {
+    setMarcasRDC((actual) => ({
+      ...actual,
+      [operacionId]: {
+        cond: actual[operacionId]?.cond || false,
+        vacio: actual[operacionId]?.vacio || false,
+        ret: actual[operacionId]?.ret || false,
+        [campo]: marcado,
+      },
+    }));
+  }
+
   function filtrarViajes() {
     if (
       fechaInicio &&
@@ -290,6 +333,23 @@ export default function PagosTransportistasPage() {
     );
   }
 
+  function calcularRDC() {
+    return viajes.reduce((total, operacion) => {
+      const marcas = marcasRDC[String(operacion.id)];
+
+      if (marcas?.cond && marcas?.vacio && marcas?.ret) {
+        const pago = obtenerPagoViaje(operacion);
+        const datos = obtenerCombustible(String(operacion.id));
+        const descuento =
+          numero(datos.galones) * numero(datos.precioGalon);
+
+        total += pago - descuento;
+      }
+
+      return total;
+    }, 0);
+  }
+
   if (!cargado) {
     return (
       <div className="p-8 text-center text-gray-500">
@@ -322,15 +382,26 @@ export default function PagosTransportistasPage() {
           </div>
 
           {transportistaSeleccionado && (
-            <button
-              onClick={() => window.print()}
-              className="flex items-center gap-2 rounded-lg bg-[#183451] px-5 py-2.5 font-medium text-white hover:bg-[#244766]"
-            >
-              <Printer size={18} />
-              {transportistaSeleccionado === TODOS
-                ? "Imprimir todos"
-                : "Imprimir"}
-            </button>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="rounded-lg border border-slate-200 bg-white px-5 py-2.5">
+                <p className="text-xs font-medium text-slate-500">
+                  RDC
+                </p>
+                <p className="text-lg font-bold text-slate-900">
+                  {moneda(calcularRDC())}
+                </p>
+              </div>
+
+              <button
+                onClick={() => window.print()}
+                className="flex items-center gap-2 rounded-lg bg-[#183451] px-5 py-2.5 font-medium text-white hover:bg-[#244766]"
+              >
+                <Printer size={18} />
+                {transportistaSeleccionado === TODOS
+                  ? "Imprimir todos"
+                  : "Imprimir"}
+              </button>
+            </div>
           )}
         </div>
 
@@ -472,7 +543,7 @@ export default function PagosTransportistasPage() {
                 No hay viajes para el transportista y las fechas seleccionadas.
               </section>
             ) : (
-              gruposViajes.map((grupo, indice) => {
+              gruposViajes.map((grupo) => {
                 const resumen = obtenerResumen(grupo.viajes);
 
                 return (
@@ -517,6 +588,9 @@ export default function PagosTransportistasPage() {
                               <th className="px-3 py-3 font-medium print:hidden">Precio x galón</th>
                               <th className="px-3 py-3 font-medium">Descuento combustible</th>
                               <th className="px-3 py-3 font-medium">Pago neto</th>
+                              <th className="px-3 py-3 font-medium print:hidden">COND.</th>
+                              <th className="px-3 py-3 font-medium print:hidden">VACÍO</th>
+                              <th className="px-3 py-3 font-medium print:hidden">RET.</th>
                             </tr>
                           </thead>
 
@@ -533,6 +607,8 @@ export default function PagosTransportistasPage() {
                                 datos.galones * datos.precioGalon;
 
                               const total = pago - descuento;
+                              const marcas =
+                                marcasRDC[String(operacion.id)];
 
                               return (
                                 <tr
@@ -603,6 +679,51 @@ export default function PagosTransportistasPage() {
 
                                   <td className="whitespace-nowrap px-3 py-4 font-bold text-slate-900">
                                     {moneda(total)}
+                                  </td>
+
+                                  <td className="px-3 py-4 text-center print:hidden">
+                                    <input
+                                      type="checkbox"
+                                      checked={marcas?.cond || false}
+                                      onChange={(e) =>
+                                        actualizarMarcaRDC(
+                                          String(operacion.id),
+                                          "cond",
+                                          e.target.checked
+                                        )
+                                      }
+                                      className="h-5 w-5 cursor-pointer accent-[#183451]"
+                                    />
+                                  </td>
+
+                                  <td className="px-3 py-4 text-center print:hidden">
+                                    <input
+                                      type="checkbox"
+                                      checked={marcas?.vacio || false}
+                                      onChange={(e) =>
+                                        actualizarMarcaRDC(
+                                          String(operacion.id),
+                                          "vacio",
+                                          e.target.checked
+                                        )
+                                      }
+                                      className="h-5 w-5 cursor-pointer accent-[#183451]"
+                                    />
+                                  </td>
+
+                                  <td className="px-3 py-4 text-center print:hidden">
+                                    <input
+                                      type="checkbox"
+                                      checked={marcas?.ret || false}
+                                      onChange={(e) =>
+                                        actualizarMarcaRDC(
+                                          String(operacion.id),
+                                          "ret",
+                                          e.target.checked
+                                        )
+                                      }
+                                      className="h-5 w-5 cursor-pointer accent-[#183451]"
+                                    />
                                   </td>
                                 </tr>
                               );
