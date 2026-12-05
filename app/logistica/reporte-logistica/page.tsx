@@ -98,10 +98,13 @@ export default function ReporteLogisticaPage() {
   const [combustible, setCombustible] =
     useState<CombustibleGuardado>({});
 
-  const [fechaDesde, setFechaDesde] = useState(primerDiaMes);
-  const [fechaHasta, setFechaHasta] = useState(fechaLocal);
+  const [fechaDesde, setFechaDesde] = useState('');
+  const [fechaHasta, setFechaHasta] = useState('');
 
   useEffect(() => {
+    setFechaDesde(primerDiaMes());
+    setFechaHasta(fechaLocal());
+
     setOperaciones(
       leerDatos<Operacion[]>(KEY_OPERACIONES, [])
     );
