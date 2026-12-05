@@ -44,17 +44,11 @@ export default function FacturacionClientesPage() {
     try {
       const guardado = localStorage.getItem(CLAVE_OPERACIONES);
 
-      if (!guardado) {
-        console.warn('No se encontraron registros de Detalle Diario.');
-        return [];
-      }
+      if (!guardado) return [];
 
       const datos = JSON.parse(guardado);
 
-      if (!Array.isArray(datos)) {
-        console.error('El historial de Detalle Diario no tiene formato de lista.');
-        return [];
-      }
+      if (!Array.isArray(datos)) return [];
 
       return datos.filter(
         (operacion): operacion is Operacion =>
@@ -63,7 +57,7 @@ export default function FacturacionClientesPage() {
           typeof operacion.cliente === 'string'
       );
     } catch (error) {
-      console.error('Error leyendo los registros de Detalle Diario:', error);
+      console.error('Error leyendo Detalle Diario:', error);
       return [];
     }
   }
@@ -103,12 +97,7 @@ export default function FacturacionClientesPage() {
         cliente.toLowerCase().includes(termino) ||
         String(operacion.contenedor || '').toLowerCase().includes(termino);
 
-      return (
-        cumpleDesde &&
-        cumpleHasta &&
-        cumpleCliente &&
-        cumpleBusqueda
-      );
+      return cumpleDesde && cumpleHasta && cumpleCliente && cumpleBusqueda;
     });
   }, [
     operaciones,
@@ -124,7 +113,6 @@ export default function FacturacionClientesPage() {
 
     operacionesFiltradas.forEach((operacion) => {
       const nombre = operacion.cliente.trim();
-
       if (!nombre) return;
 
       const clave = nombre.toLocaleLowerCase('es');
@@ -147,7 +135,6 @@ export default function FacturacionClientesPage() {
         viajes: [...viajes].sort((a, b) =>
           String(a.fecha || '').localeCompare(String(b.fecha || ''))
         ),
-        // Cada registro cuenta. No se eliminan contenedores repetidos.
         contenedores: viajes.map(
           (viaje) => String(viaje.contenedor || '').trim() || 'Sin contenedor'
         ),
@@ -162,10 +149,7 @@ export default function FacturacionClientesPage() {
   ).length;
 
   const consultar = () => {
-    // Leer nuevamente el almacenamiento original de Detalle Diario.
-    const registrosActualizados = cargarOperaciones();
-
-    setOperaciones(registrosActualizados);
+    setOperaciones(cargarOperaciones());
     setConsultado(true);
   };
 
@@ -180,16 +164,6 @@ export default function FacturacionClientesPage() {
   const imprimir = () => {
     if (gruposPorCliente.length === 0) return;
     window.print();
-  };
-
-  const formatearFecha = (fecha: string) => {
-    if (!fecha) return '';
-
-    const partes = fecha.slice(0, 10).split('-');
-
-    if (partes.length !== 3) return fecha;
-
-    return `${partes[2]}/${partes[1]}/${partes[0]}`;
   };
 
   return (
@@ -228,9 +202,7 @@ export default function FacturacionClientesPage() {
         <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm no-print">
           <div className="mb-5 flex items-center gap-2">
             <CalendarDays className="text-[#183451]" size={21} />
-            <h2 className="font-bold text-slate-800">
-              Filtros de consulta
-            </h2>
+            <h2 className="font-bold text-slate-800">Filtros de consulta</h2>
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
@@ -318,49 +290,24 @@ export default function FacturacionClientesPage() {
           <>
             <section className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3 no-print">
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
-                    <FileText size={22} />
-                  </div>
-                  <div>
-                    <p className="text-sm text-slate-500">Total de viajes</p>
-                    <p className="text-2xl font-bold text-slate-800">
-                      {totalViajes}
-                    </p>
-                  </div>
-                </div>
+                <p className="text-sm text-slate-500">Total de viajes</p>
+                <p className="text-2xl font-bold text-slate-800">{totalViajes}</p>
               </div>
 
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-                    <FileText size={22} />
-                  </div>
-                  <div>
-                    <p className="text-sm text-slate-500">
-                      Total de contenedores registrados
-                    </p>
-                    <p className="text-2xl font-bold text-slate-800">
-                      {totalContenedores}
-                    </p>
-                  </div>
-                </div>
+                <p className="text-sm text-slate-500">
+                  Total de contenedores registrados
+                </p>
+                <p className="text-2xl font-bold text-slate-800">
+                  {totalContenedores}
+                </p>
               </div>
 
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-violet-50 text-violet-700">
-                    <FileText size={22} />
-                  </div>
-                  <div>
-                    <p className="text-sm text-slate-500">
-                      Clientes encontrados
-                    </p>
-                    <p className="text-2xl font-bold text-slate-800">
-                      {gruposPorCliente.length}
-                    </p>
-                  </div>
-                </div>
+                <p className="text-sm text-slate-500">Clientes encontrados</p>
+                <p className="text-2xl font-bold text-slate-800">
+                  {gruposPorCliente.length}
+                </p>
               </div>
             </section>
 
@@ -375,17 +322,14 @@ export default function FacturacionClientesPage() {
                   </p>
                 </div>
 
-                <span className="rounded-lg bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-600">
+                <span className="text-sm font-semibold text-slate-600">
                   {totalViajes} viajes
                 </span>
               </div>
 
               {gruposPorCliente.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-300 py-12 text-center no-print">
-                  <FileText
-                    size={36}
-                    className="mx-auto mb-3 text-slate-300"
-                  />
+                <div className="py-12 text-center no-print">
+                  <FileText size={36} className="mx-auto mb-3 text-slate-300" />
                   <p className="font-semibold text-slate-600">
                     No hay viajes para los filtros seleccionados
                   </p>
@@ -394,48 +338,24 @@ export default function FacturacionClientesPage() {
                   </p>
                 </div>
               ) : (
-                <div className="space-y-5 print-groups">
+                <div className="print-groups">
                   {gruposPorCliente.map((grupo) => (
-                    <div
-                      key={grupo.cliente}
-                      className="overflow-hidden rounded-xl border border-slate-200 print-client"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 px-5 py-4 print-heading">
-                        <h3 className="font-bold text-[#183451]">
-                          {grupo.cliente}
-                        </h3>
+                    <div key={grupo.cliente} className="print-client">
+                      <h3 className="mb-3 border-b border-slate-200 pb-2 text-base font-bold text-[#183451]">
+                        {grupo.cliente} — {grupo.viajes.length} viajes (
+                        {grupo.contenedores.length} contenedores)
+                      </h3>
 
-                        <div className="flex flex-wrap gap-2 text-sm">
-                          <span className="rounded-lg bg-blue-100 px-3 py-1.5 font-semibold text-blue-800">
-                            {grupo.viajes.length} viajes registrados
-                          </span>
-                          <span className="rounded-lg bg-emerald-100 px-3 py-1.5 font-semibold text-emerald-800">
-                            {grupo.contenedores.length} contenedores
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="p-5">
-                        <h4 className="mb-3 text-sm font-bold text-slate-600">
-                          Números de contenedores
-                        </h4>
-
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
-                          {grupo.contenedores.map((contenedor, index) => (
-                            <div
-                              key={`${grupo.cliente}-${index}`}
-                              className="flex items-center gap-3 rounded-lg border border-slate-200 px-4 py-3"
-                            >
-                              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-600">
-                                {index + 1}
-                              </span>
-                              <span className="font-semibold text-slate-800">
-                                {contenedor}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
+                      <ol className="list-decimal space-y-1 pl-7 text-sm text-slate-700">
+                        {grupo.contenedores.map((contenedor, index) => (
+                          <li
+                            key={`${grupo.cliente}-${index}`}
+                            className="break-inside-avoid py-1 font-medium"
+                          >
+                            {contenedor}
+                          </li>
+                        ))}
+                      </ol>
                     </div>
                   ))}
                 </div>
@@ -446,10 +366,7 @@ export default function FacturacionClientesPage() {
 
         {!consultado && (
           <section className="rounded-2xl border border-slate-200 bg-white px-5 py-14 text-center shadow-sm no-print">
-            <FileText
-              size={42}
-              className="mx-auto mb-4 text-slate-300"
-            />
+            <FileText size={42} className="mx-auto mb-4 text-slate-300" />
             <h2 className="font-bold text-slate-700">
               Consulta el historial de viajes
             </h2>
@@ -498,18 +415,12 @@ export default function FacturacionClientesPage() {
           .print-client {
             break-after: page;
             page-break-after: always;
-            border: 1px solid #cbd5e1 !important;
-            overflow: visible !important;
+            padding: 0 0 12px 0;
           }
 
           .print-client:last-child {
             break-after: auto;
             page-break-after: auto;
-          }
-
-          .print-heading {
-            print-color-adjust: exact;
-            -webkit-print-color-adjust: exact;
           }
         }
       `}</style>
