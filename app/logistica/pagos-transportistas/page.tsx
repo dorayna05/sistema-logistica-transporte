@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, CalendarDays, Search, Printer } from "lucide-react";
 import Link from "next/link";
 
 type Tarifa = {
@@ -35,7 +35,8 @@ type CombustibleGuardado = {
 
 const KEY_TARIFAS = "sistema-logistica-clientes-tarifas-v1";
 const KEY_OPERACIONES = "sistema-logistica-detalle-diario-v1";
-const KEY_COMBUSTIBLE = "sistema-logistica-combustible-transportistas-v1";
+const KEY_COMBUSTIBLE =
+  "sistema-logistica-combustible-transportistas-v1";
 
 const normalizar = (valor: string | undefined) =>
   (valor || "").trim().toLowerCase();
@@ -49,23 +50,34 @@ const moneda = (valor: number) =>
 
 const numero = (valor: string | number | undefined) => {
   const resultado = Number(valor);
-  return Number.isFinite(resultado) && resultado >= 0 ? resultado : 0;
+  return Number.isFinite(resultado) && resultado >= 0
+    ? resultado
+    : 0;
 };
 
 export default function PagosTransportistasPage() {
   const [tarifas, setTarifas] = useState<Tarifa[]>([]);
   const [operaciones, setOperaciones] = useState<Operacion[]>([]);
-  const [combustible, setCombustible] = useState<CombustibleGuardado>({});
+  const [combustible, setCombustible] =
+    useState<CombustibleGuardado>({});
   const [cargado, setCargado] = useState(false);
 
   const [transportistaSeleccionado, setTransportistaSeleccionado] =
     useState("");
 
+  const [fechaInicio, setFechaInicio] = useState("");
+  const [fechaFin, setFechaFin] = useState("");
+  const [filtroInicio, setFiltroInicio] = useState("");
+  const [filtroFin, setFiltroFin] = useState("");
+  const [filtroAplicado, setFiltroAplicado] = useState(false);
+
   useEffect(() => {
     try {
       const tarifasGuardadas = localStorage.getItem(KEY_TARIFAS);
-      const operacionesGuardadas = localStorage.getItem(KEY_OPERACIONES);
-      const combustibleGuardado = localStorage.getItem(KEY_COMBUSTIBLE);
+      const operacionesGuardadas =
+        localStorage.getItem(KEY_OPERACIONES);
+      const combustibleGuardado =
+        localStorage.getItem(KEY_COMBUSTIBLE);
 
       if (tarifasGuardadas) {
         const datos = JSON.parse(tarifasGuardadas);
@@ -79,7 +91,9 @@ export default function PagosTransportistasPage() {
 
       if (combustibleGuardado) {
         const datos = JSON.parse(combustibleGuardado);
-        setCombustible(datos && typeof datos === "object" ? datos : {});
+        setCombustible(
+          datos && typeof datos === "object" ? datos : {}
+        );
       }
     } catch (error) {
       console.error("Error al cargar los datos:", error);
@@ -90,7 +104,10 @@ export default function PagosTransportistasPage() {
 
   useEffect(() => {
     if (cargado) {
-      localStorage.setItem(KEY_COMBUSTIBLE, JSON.stringify(combustible));
+      localStorage.setItem(
+        KEY_COMBUSTIBLE,
+        JSON.stringify(combustible)
+      );
     }
   }, [combustible, cargado]);
 
@@ -104,7 +121,8 @@ export default function PagosTransportistasPage() {
         nombre &&
         normalizar(nombre) !== "propio" &&
         !lista.some(
-          (existente) => normalizar(existente) === normalizar(nombre)
+          (existente) =>
+            normalizar(existente) === normalizar(nombre)
         )
       ) {
         lista.push(nombre);
@@ -118,21 +136,45 @@ export default function PagosTransportistasPage() {
     if (!transportistaSeleccionado) return [];
 
     return operaciones
-      .filter(
-        (operacion) =>
+      .filter((operacion) => {
+        const mismoTransportista =
           normalizar(operacion.transportista) ===
-          normalizar(transportistaSeleccionado)
-      )
+          normalizar(transportistaSeleccionado);
+
+        const dentroInicio =
+          !filtroAplicado ||
+          !filtroInicio ||
+          operacion.fecha >= filtroInicio;
+
+        const dentroFin =
+          !filtroAplicado ||
+          !filtroFin ||
+          operacion.fecha <= filtroFin;
+
+        return (
+          mismoTransportista &&
+          dentroInicio &&
+          dentroFin
+        );
+      })
       .sort((a, b) => b.fecha.localeCompare(a.fecha));
-  }, [operaciones, transportistaSeleccionado]);
+  }, [
+    operaciones,
+    transportistaSeleccionado,
+    filtroInicio,
+    filtroFin,
+    filtroAplicado,
+  ]);
 
   function obtenerTarifa(operacion: Operacion) {
     return tarifas.find(
       (item) =>
-        normalizar(item.cliente) === normalizar(operacion.cliente) &&
+        normalizar(item.cliente) ===
+          normalizar(operacion.cliente) &&
         normalizar(item.tipoServicio) ===
           normalizar(operacion.tipoServicio) &&
-        normalizar(item.destino) === normalizar(operacion.destino)
+        normalizar(item.destino) ===
+          normalizar(operacion.destino)
     );
   }
 
@@ -158,27 +200,55 @@ export default function PagosTransportistasPage() {
       [operacionId]: {
         ...actual[operacionId],
         galones: actual[operacionId]?.galones || 0,
-        precioGalon: actual[operacionId]?.precioGalon || 0,
+        precioGalon:
+          actual[operacionId]?.precioGalon || 0,
         [campo]: valor,
       },
     }));
+  }
+
+  function filtrarViajes() {
+    if (
+      fechaInicio &&
+      fechaFin &&
+      fechaInicio > fechaFin
+    ) {
+      alert(
+        "La fecha inicial no puede ser posterior a la fecha final."
+      );
+      return;
+    }
+
+    setFiltroInicio(fechaInicio);
+    setFiltroFin(fechaFin);
+    setFiltroAplicado(true);
+  }
+
+  function limpiarFechas() {
+    setFechaInicio("");
+    setFechaFin("");
+    setFiltroInicio("");
+    setFiltroFin("");
+    setFiltroAplicado(false);
   }
 
   const resumen = useMemo(() => {
     return viajes.reduce(
       (total, operacion) => {
         const pago = obtenerPagoViaje(operacion);
-        const datosCombustible = combustible[String(operacion.id)] || {
-          galones: 0,
-          precioGalon: 0,
-        };
 
+        const datosCombustible =
+          combustible[String(operacion.id)] || {
+            galones: 0,
+            precioGalon: 0,
+          };
+
+        const galones = numero(datosCombustible.galones);
         const descuento =
-          numero(datosCombustible.galones) *
-          numero(datosCombustible.precioGalon);
+          galones * numero(datosCombustible.precioGalon);
 
         total.bruto += pago;
-        total.galones += numero(datosCombustible.galones);
+        total.galones += galones;
         total.descuento += descuento;
         total.aPagar += pago - descuento;
 
@@ -193,24 +263,45 @@ export default function PagosTransportistasPage() {
     );
   }, [viajes, tarifas, combustible]);
 
+  if (!cargado) {
+    return (
+      <div className="p-8 text-center text-gray-500">
+        Cargando pagos...
+      </div>
+    );
+  }
+
   return (
     <main className="min-h-screen bg-slate-50 p-4 md:p-8">
       <div className="mx-auto max-w-7xl space-y-6">
-        <div>
-          <Link
-            href="/logistica"
-            className="mb-3 inline-flex items-center gap-2 text-sm text-slate-500 hover:text-slate-900"
-          >
-            <ArrowLeft size={16} />
-            Volver a Logística
-          </Link>
+        <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+          <div>
+            <Link
+              href="/logistica"
+              className="mb-3 inline-flex items-center gap-2 text-sm text-slate-500 hover:text-slate-900"
+            >
+              <ArrowLeft size={16} />
+              Volver a Logística
+            </Link>
 
-          <h1 className="text-2xl font-bold text-slate-900">
-            Pago por transportista
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Consulta de viajes, combustible y total a pagar por transportista.
-          </p>
+            <h1 className="text-2xl font-bold text-slate-900">
+              Pago por transportista
+            </h1>
+
+            <p className="mt-1 text-sm text-slate-500">
+              Consulta de viajes, combustible y total a pagar por transportista.
+            </p>
+          </div>
+
+          {transportistaSeleccionado && (
+            <button
+              onClick={() => window.print()}
+              className="flex items-center gap-2 rounded-lg bg-[#183451] px-5 py-2.5 font-medium text-white hover:bg-[#244766]"
+            >
+              <Printer size={18} />
+              Imprimir
+            </button>
+          )}
         </div>
 
         {!transportistaSeleccionado ? (
@@ -219,6 +310,7 @@ export default function PagosTransportistasPage() {
               <h2 className="text-lg font-semibold text-slate-900">
                 Transportistas con viajes
               </h2>
+
               <p className="mt-1 text-sm text-slate-500">
                 Selecciona un transportista para consultar sus viajes.
               </p>
@@ -226,12 +318,21 @@ export default function PagosTransportistasPage() {
 
             <select
               value={transportistaSeleccionado}
-              onChange={(e) => setTransportistaSeleccionado(e.target.value)}
+              onChange={(e) => {
+                setTransportistaSeleccionado(e.target.value);
+                limpiarFechas();
+              }}
               className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none focus:border-slate-400"
             >
-              <option value="">Seleccionar transportista...</option>
+              <option value="">
+                Seleccionar transportista...
+              </option>
+
               {transportistas.map((nombre) => (
-                <option key={normalizar(nombre)} value={nombre}>
+                <option
+                  key={normalizar(nombre)}
+                  value={nombre}
+                >
                   {nombre}
                 </option>
               ))}
@@ -245,17 +346,22 @@ export default function PagosTransportistasPage() {
           </section>
         ) : (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
               <div>
                 <button
-                  onClick={() => setTransportistaSeleccionado("")}
+                  onClick={() => {
+                    setTransportistaSeleccionado("");
+                    limpiarFechas();
+                  }}
                   className="mb-2 text-sm font-medium text-slate-500 hover:text-slate-900"
                 >
                   ← Volver a transportistas
                 </button>
+
                 <h2 className="text-xl font-bold text-slate-900">
                   {transportistaSeleccionado}
                 </h2>
+
                 <p className="text-sm text-slate-500">
                   {viajes.length}{" "}
                   {viajes.length === 1
@@ -265,27 +371,101 @@ export default function PagosTransportistasPage() {
               </div>
             </div>
 
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 print:hidden">
+              <div className="mb-4 flex items-center gap-2">
+                <CalendarDays
+                  className="text-[#183451]"
+                  size={20}
+                />
+
+                <h3 className="font-semibold text-slate-900">
+                  Filtrar por fechas
+                </h3>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-gray-700">
+                    Fecha inicial
+                  </label>
+
+                  <input
+                    type="date"
+                    value={fechaInicio}
+                    onChange={(e) =>
+                      setFechaInicio(e.target.value)
+                    }
+                    className="w-full rounded-lg border border-gray-300 p-2.5 outline-none focus:border-[#183451]"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-gray-700">
+                    Fecha final
+                  </label>
+
+                  <input
+                    type="date"
+                    value={fechaFin}
+                    onChange={(e) =>
+                      setFechaFin(e.target.value)
+                    }
+                    className="w-full rounded-lg border border-gray-300 p-2.5 outline-none focus:border-[#183451]"
+                  />
+                </div>
+              </div>
+
+              <div className="mt-5 flex flex-wrap gap-2">
+                <button
+                  onClick={filtrarViajes}
+                  className="flex items-center gap-2 rounded-lg bg-[#183451] px-5 py-2.5 font-medium text-white hover:bg-[#244766]"
+                >
+                  <Search size={18} />
+                  Filtrar
+                </button>
+
+                <button
+                  onClick={limpiarFechas}
+                  className="rounded-lg border border-gray-300 bg-white px-5 py-2.5 font-medium text-gray-700 hover:bg-gray-50"
+                >
+                  Mostrar todos
+                </button>
+              </div>
+            </section>
+
             <section className="rounded-2xl border border-slate-200 bg-white p-5">
               <div className="mb-5">
                 <h3 className="text-lg font-semibold text-slate-900">
                   Detalle de viajes
                 </h3>
+
                 <p className="mt-1 text-sm text-slate-500">
-                  El pago bruto se obtiene de Clientes y tarifas. El combustible
-                  se descuenta automáticamente para calcular el total a pagar.
+                  El pago bruto se obtiene de Clientes y tarifas.
+                  El combustible se descuenta para calcular el pago neto.
                 </p>
+
+                {filtroAplicado &&
+                  (filtroInicio || filtroFin) && (
+                    <p className="mt-2 text-sm text-slate-500">
+                      Período: {filtroInicio || "Inicio"} al{" "}
+                      {filtroFin || "Actualidad"}
+                    </p>
+                  )}
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[1150px] text-left text-sm">
+                <table
+                  id="tabla-pagos"
+                  className="w-full min-w-[1150px] text-left text-sm"
+                >
                   <thead>
                     <tr className="border-b border-slate-200 text-slate-500">
                       <th className="px-3 py-3 font-medium">Fecha</th>
                       <th className="px-3 py-3 font-medium">Cliente</th>
                       <th className="px-3 py-3 font-medium">Contenedor</th>
                       <th className="px-3 py-3 font-medium">Pago bruto</th>
-                      <th className="px-3 py-3 font-medium">Galones</th>
-                      <th className="px-3 py-3 font-medium">Precio x galón</th>
+                      <th className="px-3 py-3 font-medium print:hidden">Galones</th>
+                      <th className="px-3 py-3 font-medium print:hidden">Precio x galón</th>
                       <th className="px-3 py-3 font-medium">Descuento combustible</th>
                       <th className="px-3 py-3 font-medium">Pago neto</th>
                     </tr>
@@ -295,8 +475,14 @@ export default function PagosTransportistasPage() {
                     {viajes.map((operacion) => {
                       const tarifa = obtenerTarifa(operacion);
                       const pago = obtenerPagoViaje(operacion);
-                      const datos = obtenerCombustible(String(operacion.id));
-                      const descuento = datos.galones * datos.precioGalon;
+
+                      const datos = obtenerCombustible(
+                        String(operacion.id)
+                      );
+
+                      const descuento =
+                        datos.galones * datos.precioGalon;
+
                       const total = pago - descuento;
 
                       return (
@@ -307,12 +493,15 @@ export default function PagosTransportistasPage() {
                           <td className="whitespace-nowrap px-3 py-4">
                             {operacion.fecha}
                           </td>
+
                           <td className="px-3 py-4 font-medium text-slate-800">
                             {operacion.cliente}
                           </td>
+
                           <td className="px-3 py-4">
                             {operacion.contenedor}
                           </td>
+
                           <td className="whitespace-nowrap px-3 py-4 font-semibold">
                             {tarifa ? (
                               moneda(pago)
@@ -322,7 +511,8 @@ export default function PagosTransportistasPage() {
                               </span>
                             )}
                           </td>
-                          <td className="px-3 py-4">
+
+                          <td className="px-3 py-4 print:hidden">
                             <input
                               type="number"
                               min="0"
@@ -339,7 +529,8 @@ export default function PagosTransportistasPage() {
                               className="w-24 rounded-lg border border-slate-200 px-2 py-2 outline-none focus:border-slate-400"
                             />
                           </td>
-                          <td className="px-3 py-4">
+
+                          <td className="px-3 py-4 print:hidden">
                             <input
                               type="number"
                               min="0"
@@ -356,9 +547,11 @@ export default function PagosTransportistasPage() {
                               className="w-28 rounded-lg border border-slate-200 px-2 py-2 outline-none focus:border-slate-400"
                             />
                           </td>
+
                           <td className="whitespace-nowrap px-3 py-4 font-medium text-red-600">
                             {moneda(descuento)}
                           </td>
+
                           <td className="whitespace-nowrap px-3 py-4 font-bold text-slate-900">
                             {moneda(total)}
                           </td>
@@ -372,7 +565,7 @@ export default function PagosTransportistasPage() {
                           colSpan={8}
                           className="px-3 py-12 text-center text-slate-400"
                         >
-                          Este transportista no tiene viajes registrados.
+                          No hay viajes para este transportista en las fechas seleccionadas.
                         </td>
                       </tr>
                     )}
@@ -380,7 +573,7 @@ export default function PagosTransportistasPage() {
                 </table>
               </div>
 
-              <p className="mt-4 text-xs text-slate-400">
+              <p className="mt-4 text-xs text-slate-400 print:hidden">
                 Los galones y precios se guardan automáticamente en este
                 navegador y quedan asociados a cada viaje.
               </p>
@@ -393,14 +586,20 @@ export default function PagosTransportistasPage() {
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <div className="rounded-xl bg-slate-50 p-4">
-                  <p className="text-sm text-slate-500">Pago bruto</p>
+                  <p className="text-sm text-slate-500">
+                    Pago bruto
+                  </p>
+
                   <p className="mt-2 text-xl font-bold text-slate-900">
                     {moneda(resumen.bruto)}
                   </p>
                 </div>
 
                 <div className="rounded-xl bg-slate-50 p-4">
-                  <p className="text-sm text-slate-500">Total de galones</p>
+                  <p className="text-sm text-slate-500">
+                    Total de galones
+                  </p>
+
                   <p className="mt-2 text-xl font-bold text-slate-900">
                     {resumen.galones.toLocaleString("es-DO", {
                       maximumFractionDigits: 2,
@@ -410,14 +609,20 @@ export default function PagosTransportistasPage() {
                 </div>
 
                 <div className="rounded-xl bg-slate-50 p-4">
-                  <p className="text-sm text-slate-500">Descuento combustible</p>
+                  <p className="text-sm text-slate-500">
+                    Descuento combustible
+                  </p>
+
                   <p className="mt-2 text-xl font-bold text-red-600">
                     {moneda(resumen.descuento)}
                   </p>
                 </div>
 
                 <div className="rounded-xl border border-green-200 bg-green-50 p-4">
-                  <p className="text-sm text-green-700">Pago neto</p>
+                  <p className="text-sm text-green-700">
+                    Pago neto
+                  </p>
+
                   <p className="mt-2 text-2xl font-bold text-green-800">
                     {moneda(resumen.aPagar)}
                   </p>
@@ -427,6 +632,68 @@ export default function PagosTransportistasPage() {
           </>
         )}
       </div>
+
+      <style jsx global>{`
+        @media print {
+          @page {
+            size: A4 landscape;
+            margin: 10mm;
+          }
+
+          body {
+            background: white !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+
+          body * {
+            visibility: hidden;
+          }
+
+          main,
+          main * {
+            visibility: visible;
+          }
+
+          main {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            padding: 0 !important;
+            margin: 0 !important;
+          }
+
+          button,
+          input,
+          a {
+            display: none !important;
+          }
+
+          section {
+            break-inside: avoid;
+          }
+
+          table {
+            width: 100% !important;
+            min-width: 0 !important;
+            border-collapse: collapse;
+          }
+
+          th,
+          td {
+            padding: 8px !important;
+            font-size: 11px !important;
+          }
+
+          th:nth-child(5),
+          th:nth-child(6),
+          td:nth-child(5),
+          td:nth-child(6) {
+            display: none !important;
+          }
+        }
+      `}</style>
     </main>
   );
 }
