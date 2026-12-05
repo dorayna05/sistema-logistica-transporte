@@ -15,6 +15,7 @@ import {
   Share2,
   Truck,
   User,
+  Printer,
 } from 'lucide-react';
 
 type Camion = {
@@ -628,9 +629,15 @@ export default function DetalleDiarioPage() {
 
   const operacionesFiltradas = useMemo(() => {
     const termino = normalizar(busqueda);
-    if (!termino) return operaciones;
 
-    return operaciones.filter((operacion) => {
+    // Ordenar por la fecha de la operación, no por la fecha de registro.
+    const operacionesOrdenadas = [...operaciones].sort((a, b) =>
+      String(a.fecha || '').localeCompare(String(b.fecha || ''))
+    );
+
+    if (!termino) return operacionesOrdenadas;
+
+    return operacionesOrdenadas.filter((operacion) => {
       const { camion, conductor } = obtenerDatosAsignacion(operacion);
 
       return [
@@ -683,11 +690,76 @@ export default function DetalleDiarioPage() {
 
   return (
     <main className="min-h-screen bg-slate-100 p-5 md:p-8">
+      <style jsx global>{`
+        @page {
+          size: landscape;
+          margin: 10mm;
+        }
+
+        @media print {
+          body {
+            background: white !important;
+          }
+
+          .print-hidden {
+            display: none !important;
+          }
+
+          main {
+            min-height: auto !important;
+            padding: 0 !important;
+            background: white !important;
+          }
+
+          main > div {
+            max-width: none !important;
+            width: 100% !important;
+          }
+
+          .print-table-container {
+            overflow: visible !important;
+          }
+
+          .print-table {
+            width: 100% !important;
+            min-width: 0 !important;
+            table-layout: auto !important;
+            font-size: 8px !important;
+          }
+
+          .print-table th,
+          .print-table td {
+            padding: 5px 4px !important;
+            white-space: normal !important;
+            color: black !important;
+          }
+
+          .print-table thead {
+            display: table-header-group;
+          }
+
+          .print-table tr {
+            break-inside: avoid;
+          }
+
+          .print-section {
+            border: none !important;
+            box-shadow: none !important;
+            padding: 0 !important;
+          }
+
+          h1 {
+            font-size: 22px !important;
+            color: black !important;
+          }
+        }
+      `}</style>
+
       <div className="mx-auto max-w-7xl">
 
         <button
           onClick={() => router.push('/logistica')}
-          className="mb-6 flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          className="print-hidden mb-6 flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
         >
           <ArrowLeft size={18} />
           Volver a Logística
@@ -706,24 +778,35 @@ export default function DetalleDiarioPage() {
               Detalle diario
             </h1>
 
-            <p className="mt-2 text-sm text-slate-500">
+            <p className="mt-2 text-sm text-slate-500 print-hidden">
               Registro de operaciones y asignación de camiones y conductores.
             </p>
           </div>
 
-          <button
-            onClick={() => {
-              limpiarFormulario();
-              setMostrarFormulario(true);
-            }}
-            className="flex items-center justify-center gap-2 rounded-lg bg-[#183451] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#244766]"
-          >
-            <Plus size={19} />
-            Registrar operación
-          </button>
+          <div className="print-hidden flex flex-col gap-2 sm:flex-row">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="flex items-center justify-center gap-2 rounded-lg border border-[#183451] bg-white px-5 py-3 text-sm font-semibold text-[#183451] transition hover:bg-slate-50"
+            >
+              <Printer size={19} />
+              Imprimir
+            </button>
+
+            <button
+              onClick={() => {
+                limpiarFormulario();
+                setMostrarFormulario(true);
+              }}
+              className="flex items-center justify-center gap-2 rounded-lg bg-[#183451] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#244766]"
+            >
+              <Plus size={19} />
+              Registrar operación
+            </button>
+          </div>
         </div>
 
-        <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="print-hidden mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <p className="text-sm text-slate-500">Operaciones registradas</p>
             <p className="mt-2 text-3xl font-bold text-slate-900">
@@ -739,10 +822,10 @@ export default function DetalleDiarioPage() {
           </div>
         </div>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-7">
+        <section className="print-section rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-7">
           <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-center">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-[#183451]">
+              <div className="print-hidden flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-[#183451]">
                 <ClipboardList size={21} />
               </div>
 
@@ -750,13 +833,13 @@ export default function DetalleDiarioPage() {
                 <h2 className="text-lg font-bold text-slate-900">
                   Operaciones registradas
                 </h2>
-                <p className="text-sm text-slate-500">
+                <p className="text-sm text-slate-500 print-hidden">
                   Historial de operaciones diarias.
                 </p>
               </div>
             </div>
 
-            <div className="relative w-full md:max-w-xs">
+            <div className="print-hidden relative w-full md:max-w-xs">
               <Search
                 size={18}
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
@@ -771,8 +854,8 @@ export default function DetalleDiarioPage() {
             </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1550px] border-collapse text-left text-sm">
+          <div className="print-table-container overflow-x-auto">
+            <table className="print-table w-full min-w-[1550px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-y border-slate-200 bg-slate-50 text-slate-600">
                   <th className="px-4 py-3 font-semibold">Fecha</th>
@@ -785,7 +868,9 @@ export default function DetalleDiarioPage() {
                   <th className="px-4 py-3 font-semibold">Pago a transportista</th>
                   <th className="px-4 py-3 font-semibold">Camión</th>
                   <th className="px-4 py-3 font-semibold">Conductor</th>
-                  <th className="px-4 py-3 text-center font-semibold">Acciones</th>
+                  <th className="print-hidden px-4 py-3 text-center font-semibold">
+                    Acciones
+                  </th>
                 </tr>
               </thead>
 
@@ -831,7 +916,7 @@ export default function DetalleDiarioPage() {
                         <td className="px-4 py-3">
                           {conductor?.nombre ?? 'Sin asignar'}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="print-hidden px-4 py-3">
                           <div className="flex items-center justify-center gap-1">
                             <button
                               type="button"
@@ -871,7 +956,7 @@ export default function DetalleDiarioPage() {
         </section>
 
         {mostrarFormulario && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4">
+          <div className="print-hidden fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4">
             <div className="my-auto w-full max-w-5xl rounded-2xl bg-white shadow-2xl">
               <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
                 <div>
