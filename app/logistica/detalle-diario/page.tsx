@@ -47,6 +47,7 @@ type Operacion = {
   origen: string;
   destino: string;
   transportista: string;
+  pagoTransportista?: number;
   transportistaId?: string;
   camionId?: string;
   conductorId?: string;
@@ -211,6 +212,7 @@ export default function DetalleDiarioPage() {
   const [origen, setOrigen] = useState('');
   const [destino, setDestino] = useState('');
   const [transportistaNombre, setTransportistaNombre] = useState('');
+  const [pagoTransportista, setPagoTransportista] = useState('');
   const [transportistaId, setTransportistaId] = useState('');
   const [camionId, setCamionId] = useState('');
   const [conductorId, setConductorId] = useState('');
@@ -258,10 +260,16 @@ export default function DetalleDiarioPage() {
           (item) => String(item.operacionId) === String(operacion.id)
         );
 
-        if (!asignacion) return operacion;
+        if (!asignacion) {
+          return {
+            ...operacion,
+            pagoTransportista: Number(operacion.pagoTransportista) || 0,
+          };
+        }
 
         return {
           ...operacion,
+          pagoTransportista: Number(operacion.pagoTransportista) || 0,
           transportistaId:
             operacion.transportistaId || asignacion.transportistaId,
           camionId: operacion.camionId || asignacion.camionId,
@@ -377,6 +385,7 @@ export default function DetalleDiarioPage() {
     setOrigen('');
     setDestino('');
     setTransportistaNombre('');
+    setPagoTransportista('');
     setTransportistaId('');
     setCamionId('');
     setConductorId('');
@@ -417,6 +426,7 @@ export default function DetalleDiarioPage() {
     setOrigen(operacion.origen);
     setDestino(operacion.destino);
     setTransportistaNombre(transportistaExistente?.nombre ?? operacion.transportista);
+    setPagoTransportista(String(operacion.pagoTransportista ?? 0));
     setTransportistaId(transportistaExistente?.id ?? '');
     setCamionId(operacion.camionId ?? '');
     setConductorId(operacion.conductorId ?? '');
@@ -471,7 +481,10 @@ export default function DetalleDiarioPage() {
       !contenedor.trim() ||
       !origen.trim() ||
       !destino.trim() ||
-      !transportistaNombre.trim()
+      !transportistaNombre.trim() ||
+      pagoTransportista.trim() === '' ||
+      !Number.isFinite(Number(pagoTransportista)) ||
+      Number(pagoTransportista) < 0
     ) {
       alert('Completa todos los campos antes de registrar.');
       return;
@@ -525,6 +538,7 @@ export default function DetalleDiarioPage() {
       origen: origenFinal,
       destino: destinoFinal,
       transportista: transportistaNombreFinal,
+      pagoTransportista: Number(pagoTransportista),
       transportistaId: idTransportistaFinal || undefined,
       camionId: camionId || undefined,
       conductorId: conductorId || undefined,
@@ -627,6 +641,7 @@ export default function DetalleDiarioPage() {
         operacion.origen,
         operacion.destino,
         operacion.transportista,
+        String(operacion.pagoTransportista ?? ''),
         camion?.placa ?? '',
         camion?.rotulo ?? '',
         conductor?.nombre ?? '',
@@ -650,6 +665,13 @@ export default function DetalleDiarioPage() {
       year: '2-digit',
     }).format(fechaLocal);
   };
+
+  const moneda = (valor: number) =>
+    new Intl.NumberFormat('es-DO', {
+      style: 'currency',
+      currency: 'DOP',
+      minimumFractionDigits: 2,
+    }).format(valor || 0);
 
   const camionSeleccionado = camionesDisponibles.find(
     (item) => item.id === camionId
@@ -750,7 +772,7 @@ export default function DetalleDiarioPage() {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1450px] border-collapse text-left text-sm">
+            <table className="w-full min-w-[1550px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-y border-slate-200 bg-slate-50 text-slate-600">
                   <th className="px-4 py-3 font-semibold">Fecha</th>
@@ -760,6 +782,7 @@ export default function DetalleDiarioPage() {
                   <th className="px-4 py-3 font-semibold">Origen</th>
                   <th className="px-4 py-3 font-semibold">Destino</th>
                   <th className="px-4 py-3 font-semibold">Transportista</th>
+                  <th className="px-4 py-3 font-semibold">Pago a transportista</th>
                   <th className="px-4 py-3 font-semibold">Camión</th>
                   <th className="px-4 py-3 font-semibold">Conductor</th>
                   <th className="px-4 py-3 text-center font-semibold">Acciones</th>
@@ -770,7 +793,7 @@ export default function DetalleDiarioPage() {
                 {operacionesFiltradas.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={10}
+                      colSpan={11}
                       className="px-4 py-12 text-center text-slate-400"
                     >
                       No hay operaciones registradas.
@@ -797,6 +820,9 @@ export default function DetalleDiarioPage() {
                         <td className="px-4 py-3">{operacion.origen}</td>
                         <td className="px-4 py-3">{operacion.destino}</td>
                         <td className="px-4 py-3">{operacion.transportista}</td>
+                        <td className="whitespace-nowrap px-4 py-3 font-semibold text-[#183451]">
+                          {moneda(operacion.pagoTransportista ?? 0)}
+                        </td>
                         <td className="px-4 py-3">
                           {camion
                             ? `${camion.rotulo} · ${camion.placa}`
@@ -927,6 +953,22 @@ export default function DetalleDiarioPage() {
                     onChange={seleccionarTransportista}
                     anchoCompleto
                   />
+
+                  <div className="md:col-span-2 xl:col-span-3">
+                    <label className="mb-2 block text-sm font-medium text-slate-700">
+                      Pago a transportista (pago bruto)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={pagoTransportista}
+                      onChange={(e) => setPagoTransportista(e.target.value)}
+                      required
+                      placeholder="Escribir el monto que se pagará al transportista"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-[#183451] focus:ring-2 focus:ring-blue-100"
+                    />
+                  </div>
 
                 </div>
 

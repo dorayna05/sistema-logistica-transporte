@@ -7,7 +7,6 @@ import {
   ArrowLeft,
   CalendarDays,
   Search,
-  FileText,
   Printer,
   Fuel,
   Wallet,
@@ -23,6 +22,7 @@ type Operacion = {
   origen?: string;
   destino?: string;
   transportista: string;
+  pagoTransportista?: number;
 };
 
 type Tarifa = {
@@ -141,13 +141,15 @@ export default function ReporteLogisticaPage() {
   function obtenerImportes(operacion: Operacion) {
     const tarifa = obtenerTarifa(operacion);
 
+    const pagoBruto = numero(operacion.pagoTransportista);
+
     if (!tarifa) {
       return {
         tieneTarifa: false,
         bruto: 0,
         descuento: 0,
         neto: 0,
-        pagoBruto: 0,
+        pagoBruto,
       };
     }
 
@@ -168,7 +170,7 @@ export default function ReporteLogisticaPage() {
       bruto,
       descuento,
       neto,
-      pagoBruto: numero(tarifa.pagoTransportista),
+      pagoBruto,
     };
   }
 
@@ -351,7 +353,7 @@ export default function ReporteLogisticaPage() {
                 Pagos a Transportistas
               </h1>
               <p className="text-sm text-gray-500">
-                Reporte de viajes, tarifas y combustible
+                Reporte de viajes, pagos y combustible
               </p>
             </div>
           </div>
@@ -514,7 +516,7 @@ export default function ReporteLogisticaPage() {
                               const importes = obtenerImportes(op);
                               const datos = obtenerCombustible(op.id);
                               const descuentoCombustible =
-                                datos.galones * datos.precioGalon;
+                                numero(datos.galones) * numero(datos.precioGalon);
                               const pagoNeto =
                                 importes.pagoBruto - descuentoCombustible;
 
@@ -538,7 +540,7 @@ export default function ReporteLogisticaPage() {
                                   <td className="whitespace-nowrap border border-gray-300 px-2 py-2 text-right">
                                     {moneda(importes.neto)}
                                   </td>
-                                  <td className="whitespace-nowrap border border-gray-300 px-2 py-2 text-right">
+                                  <td className="whitespace-nowrap border border-gray-300 px-2 py-2 text-right font-semibold">
                                     {moneda(importes.pagoBruto)}
                                   </td>
                                   <td className="border border-gray-300 px-2 py-2 text-right print:hidden">
@@ -628,7 +630,7 @@ export default function ReporteLogisticaPage() {
 
                 {resumenGeneral.sinTarifa > 0 && (
                   <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
-                    Hay {resumenGeneral.sinTarifa} operación(es) sin tarifa coincidente. Sus importes no están incluidos en los cálculos.
+                    Hay {resumenGeneral.sinTarifa} operación(es) sin tarifa coincidente. Sus importes de servicio no están incluidos en los cálculos.
                   </p>
                 )}
               </section>
