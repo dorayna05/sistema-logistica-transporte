@@ -38,6 +38,8 @@ const KEY_OPERACIONES = "sistema-logistica-detalle-diario-v1";
 const KEY_COMBUSTIBLE =
   "sistema-logistica-combustible-transportistas-v1";
 
+const TODOS = "__todos__";
+
 const normalizar = (valor: string | undefined) =>
   (valor || "").trim().toLowerCase();
 
@@ -138,8 +140,9 @@ export default function PagosTransportistasPage() {
     return operaciones
       .filter((operacion) => {
         const mismoTransportista =
+          transportistaSeleccionado === TODOS ||
           normalizar(operacion.transportista) ===
-          normalizar(transportistaSeleccionado);
+            normalizar(transportistaSeleccionado);
 
         const dentroInicio =
           !filtroAplicado ||
@@ -153,6 +156,7 @@ export default function PagosTransportistasPage() {
 
         return (
           mismoTransportista &&
+          normalizar(operacion.transportista) !== "propio" &&
           dentroInicio &&
           dentroFin
         );
@@ -165,6 +169,29 @@ export default function PagosTransportistasPage() {
     filtroFin,
     filtroAplicado,
   ]);
+
+  const gruposViajes = useMemo(() => {
+    const grupos: { nombre: string; viajes: Operacion[] }[] = [];
+
+    viajes.forEach((operacion) => {
+      const nombre = operacion.transportista.trim();
+
+      let grupo = grupos.find(
+        (item) => normalizar(item.nombre) === normalizar(nombre)
+      );
+
+      if (!grupo) {
+        grupo = { nombre, viajes: [] };
+        grupos.push(grupo);
+      }
+
+      grupo.viajes.push(operacion);
+    });
+
+    return grupos.sort((a, b) =>
+      a.nombre.localeCompare(b.nombre, "es")
+    );
+  }, [viajes]);
 
   function obtenerTarifa(operacion: Operacion) {
     return tarifas.find(
@@ -232,8 +259,8 @@ export default function PagosTransportistasPage() {
     setFiltroAplicado(false);
   }
 
-  const resumen = useMemo(() => {
-    return viajes.reduce(
+  function obtenerResumen(lista: Operacion[]) {
+    return lista.reduce(
       (total, operacion) => {
         const pago = obtenerPagoViaje(operacion);
 
@@ -261,7 +288,7 @@ export default function PagosTransportistasPage() {
         aPagar: 0,
       }
     );
-  }, [viajes, tarifas, combustible]);
+  }
 
   if (!cargado) {
     return (
@@ -274,6 +301,7 @@ export default function PagosTransportistasPage() {
   return (
     <main className="min-h-screen bg-slate-50 p-4 md:p-8">
       <div className="mx-auto max-w-7xl space-y-6">
+
         <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
           <div>
             <Link
@@ -299,67 +327,128 @@ export default function PagosTransportistasPage() {
               className="flex items-center gap-2 rounded-lg bg-[#183451] px-5 py-2.5 font-medium text-white hover:bg-[#244766]"
             >
               <Printer size={18} />
-              Imprimir
+              {transportistaSeleccionado === TODOS
+                ? "Imprimir todos"
+                : "Imprimir"}
             </button>
           )}
         </div>
 
-        {!transportistaSeleccionado ? (
-          <section className="rounded-2xl border border-slate-200 bg-white p-5">
-            <div className="mb-5">
-              <h2 className="text-lg font-semibold text-slate-900">
-                Transportistas con viajes
-              </h2>
+        {/* PRIMERO: SELECCIÓN DE FECHAS */}
 
-              <p className="mt-1 text-sm text-slate-500">
-                Selecciona un transportista para consultar sus viajes.
-              </p>
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 print:hidden">
+          <div className="mb-4 flex items-center gap-2">
+            <CalendarDays
+              className="text-[#183451]"
+              size={20}
+            />
+
+            <h3 className="font-semibold text-slate-900">
+              1. Seleccionar período de fechas
+            </h3>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">
+                Fecha inicial
+              </label>
+
+              <input
+                type="date"
+                value={fechaInicio}
+                onChange={(e) => setFechaInicio(e.target.value)}
+                className="w-full rounded-lg border border-gray-300 p-2.5 outline-none focus:border-[#183451]"
+              />
             </div>
 
-            <select
-              value={transportistaSeleccionado}
-              onChange={(e) => {
-                setTransportistaSeleccionado(e.target.value);
-                limpiarFechas();
-              }}
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none focus:border-slate-400"
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">
+                Fecha final
+              </label>
+
+              <input
+                type="date"
+                value={fechaFin}
+                onChange={(e) => setFechaFin(e.target.value)}
+                className="w-full rounded-lg border border-gray-300 p-2.5 outline-none focus:border-[#183451]"
+              />
+            </div>
+          </div>
+
+          <div className="mt-5 flex flex-wrap gap-2">
+            <button
+              onClick={filtrarViajes}
+              className="flex items-center gap-2 rounded-lg bg-[#183451] px-5 py-2.5 font-medium text-white hover:bg-[#244766]"
             >
-              <option value="">
-                Seleccionar transportista...
+              <Search size={18} />
+              Aplicar fechas
+            </button>
+
+            <button
+              onClick={limpiarFechas}
+              className="rounded-lg border border-gray-300 bg-white px-5 py-2.5 font-medium text-gray-700 hover:bg-gray-50"
+            >
+              Mostrar todos
+            </button>
+          </div>
+        </section>
+
+        {/* SEGUNDO: SELECCIÓN DE TRANSPORTISTA */}
+
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 print:hidden">
+          <div className="mb-4">
+            <h2 className="text-lg font-semibold text-slate-900">
+              2. Seleccionar transportista
+            </h2>
+
+            <p className="mt-1 text-sm text-slate-500">
+              Puedes consultar cada transportista por separado o seleccionar todos para imprimirlos juntos.
+            </p>
+          </div>
+
+          <select
+            value={transportistaSeleccionado}
+            onChange={(e) =>
+              setTransportistaSeleccionado(e.target.value)
+            }
+            className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none focus:border-slate-400"
+          >
+            <option value="">
+              Seleccionar transportista...
+            </option>
+
+            <option value={TODOS}>
+              TODOS LOS TRANSPORTISTAS
+            </option>
+
+            {transportistas.map((nombre) => (
+              <option
+                key={normalizar(nombre)}
+                value={nombre}
+              >
+                {nombre}
               </option>
+            ))}
+          </select>
 
-              {transportistas.map((nombre) => (
-                <option
-                  key={normalizar(nombre)}
-                  value={nombre}
-                >
-                  {nombre}
-                </option>
-              ))}
-            </select>
+          {transportistas.length === 0 && (
+            <p className="mt-4 text-center text-sm text-slate-400">
+              No hay transportistas con viajes registrados.
+            </p>
+          )}
+        </section>
 
-            {transportistas.length === 0 && (
-              <p className="py-8 text-center text-sm text-slate-400">
-                No hay transportistas con viajes registrados.
-              </p>
-            )}
-          </section>
-        ) : (
+        {/* RESULTADOS */}
+
+        {transportistaSeleccionado && (
           <>
             <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
               <div>
-                <button
-                  onClick={() => {
-                    setTransportistaSeleccionado("");
-                    limpiarFechas();
-                  }}
-                  className="mb-2 text-sm font-medium text-slate-500 hover:text-slate-900"
-                >
-                  ← Volver a transportistas
-                </button>
-
                 <h2 className="text-xl font-bold text-slate-900">
-                  {transportistaSeleccionado}
+                  {transportistaSeleccionado === TODOS
+                    ? "Todos los transportistas"
+                    : transportistaSeleccionado}
                 </h2>
 
                 <p className="text-sm text-slate-500">
@@ -371,264 +460,217 @@ export default function PagosTransportistasPage() {
               </div>
             </div>
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 print:hidden">
-              <div className="mb-4 flex items-center gap-2">
-                <CalendarDays
-                  className="text-[#183451]"
-                  size={20}
-                />
-
-                <h3 className="font-semibold text-slate-900">
-                  Filtrar por fechas
-                </h3>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-gray-700">
-                    Fecha inicial
-                  </label>
-
-                  <input
-                    type="date"
-                    value={fechaInicio}
-                    onChange={(e) =>
-                      setFechaInicio(e.target.value)
-                    }
-                    className="w-full rounded-lg border border-gray-300 p-2.5 outline-none focus:border-[#183451]"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-gray-700">
-                    Fecha final
-                  </label>
-
-                  <input
-                    type="date"
-                    value={fechaFin}
-                    onChange={(e) =>
-                      setFechaFin(e.target.value)
-                    }
-                    className="w-full rounded-lg border border-gray-300 p-2.5 outline-none focus:border-[#183451]"
-                  />
-                </div>
-              </div>
-
-              <div className="mt-5 flex flex-wrap gap-2">
-                <button
-                  onClick={filtrarViajes}
-                  className="flex items-center gap-2 rounded-lg bg-[#183451] px-5 py-2.5 font-medium text-white hover:bg-[#244766]"
-                >
-                  <Search size={18} />
-                  Filtrar
-                </button>
-
-                <button
-                  onClick={limpiarFechas}
-                  className="rounded-lg border border-gray-300 bg-white px-5 py-2.5 font-medium text-gray-700 hover:bg-gray-50"
-                >
-                  Mostrar todos
-                </button>
-              </div>
-            </section>
-
-            <section className="rounded-2xl border border-slate-200 bg-white p-5">
-              <div className="mb-5">
-                <h3 className="text-lg font-semibold text-slate-900">
-                  Detalle de viajes
-                </h3>
-
-                <p className="mt-1 text-sm text-slate-500">
-                  El pago bruto se obtiene de Clientes y tarifas.
-                  El combustible se descuenta para calcular el pago neto.
-                </p>
-
-                {filtroAplicado &&
-                  (filtroInicio || filtroFin) && (
-                    <p className="mt-2 text-sm text-slate-500">
-                      Período: {filtroInicio || "Inicio"} al{" "}
-                      {filtroFin || "Actualidad"}
-                    </p>
-                  )}
-              </div>
-
-              <div className="overflow-x-auto">
-                <table
-                  id="tabla-pagos"
-                  className="w-full min-w-[1150px] text-left text-sm"
-                >
-                  <thead>
-                    <tr className="border-b border-slate-200 text-slate-500">
-                      <th className="px-3 py-3 font-medium">Fecha</th>
-                      <th className="px-3 py-3 font-medium">Cliente</th>
-                      <th className="px-3 py-3 font-medium">Contenedor</th>
-                      <th className="px-3 py-3 font-medium">Pago bruto</th>
-                      <th className="px-3 py-3 font-medium print:hidden">Galones</th>
-                      <th className="px-3 py-3 font-medium print:hidden">Precio x galón</th>
-                      <th className="px-3 py-3 font-medium">Descuento combustible</th>
-                      <th className="px-3 py-3 font-medium">Pago neto</th>
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {viajes.map((operacion) => {
-                      const tarifa = obtenerTarifa(operacion);
-                      const pago = obtenerPagoViaje(operacion);
-
-                      const datos = obtenerCombustible(
-                        String(operacion.id)
-                      );
-
-                      const descuento =
-                        datos.galones * datos.precioGalon;
-
-                      const total = pago - descuento;
-
-                      return (
-                        <tr
-                          key={String(operacion.id)}
-                          className="border-b border-slate-100 last:border-0"
-                        >
-                          <td className="whitespace-nowrap px-3 py-4">
-                            {operacion.fecha}
-                          </td>
-
-                          <td className="px-3 py-4 font-medium text-slate-800">
-                            {operacion.cliente}
-                          </td>
-
-                          <td className="px-3 py-4">
-                            {operacion.contenedor}
-                          </td>
-
-                          <td className="whitespace-nowrap px-3 py-4 font-semibold">
-                            {tarifa ? (
-                              moneda(pago)
-                            ) : (
-                              <span className="text-amber-600">
-                                Sin tarifa coincidente
-                              </span>
-                            )}
-                          </td>
-
-                          <td className="px-3 py-4 print:hidden">
-                            <input
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              value={datos.galones || ""}
-                              onChange={(e) =>
-                                actualizarCombustible(
-                                  String(operacion.id),
-                                  "galones",
-                                  numero(e.target.value)
-                                )
-                              }
-                              placeholder="0"
-                              className="w-24 rounded-lg border border-slate-200 px-2 py-2 outline-none focus:border-slate-400"
-                            />
-                          </td>
-
-                          <td className="px-3 py-4 print:hidden">
-                            <input
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              value={datos.precioGalon || ""}
-                              onChange={(e) =>
-                                actualizarCombustible(
-                                  String(operacion.id),
-                                  "precioGalon",
-                                  numero(e.target.value)
-                                )
-                              }
-                              placeholder="0.00"
-                              className="w-28 rounded-lg border border-slate-200 px-2 py-2 outline-none focus:border-slate-400"
-                            />
-                          </td>
-
-                          <td className="whitespace-nowrap px-3 py-4 font-medium text-red-600">
-                            {moneda(descuento)}
-                          </td>
-
-                          <td className="whitespace-nowrap px-3 py-4 font-bold text-slate-900">
-                            {moneda(total)}
-                          </td>
-                        </tr>
-                      );
-                    })}
-
-                    {viajes.length === 0 && (
-                      <tr>
-                        <td
-                          colSpan={8}
-                          className="px-3 py-12 text-center text-slate-400"
-                        >
-                          No hay viajes para este transportista en las fechas seleccionadas.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-
-              <p className="mt-4 text-xs text-slate-400 print:hidden">
-                Los galones y precios se guardan automáticamente en este
-                navegador y quedan asociados a cada viaje.
+            {filtroAplicado && (
+              <p className="text-sm text-slate-500 print:hidden">
+                Período: {filtroInicio || "Inicio"} al{" "}
+                {filtroFin || "Actualidad"}
               </p>
-            </section>
+            )}
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-5">
-              <h3 className="mb-5 text-lg font-semibold text-slate-900">
-                Resumen total de {transportistaSeleccionado}
-              </h3>
+            {gruposViajes.length === 0 ? (
+              <section className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-slate-400">
+                No hay viajes para el transportista y las fechas seleccionadas.
+              </section>
+            ) : (
+              gruposViajes.map((grupo, indice) => {
+                const resumen = obtenerResumen(grupo.viajes);
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <div className="rounded-xl bg-slate-50 p-4">
-                  <p className="text-sm text-slate-500">
-                    Pago bruto
-                  </p>
+                return (
+                  <div
+                    key={normalizar(grupo.nombre)}
+                    className="space-y-5 print:break-after-page"
+                  >
+                    <section className="rounded-2xl border border-slate-200 bg-white p-5">
+                      <div className="mb-5">
+                        <h3 className="text-lg font-semibold text-slate-900">
+                          {grupo.nombre}
+                        </h3>
 
-                  <p className="mt-2 text-xl font-bold text-slate-900">
-                    {moneda(resumen.bruto)}
-                  </p>
-                </div>
+                        <p className="mt-1 text-sm text-slate-500">
+                          {grupo.viajes.length}{" "}
+                          {grupo.viajes.length === 1
+                            ? "viaje registrado"
+                            : "viajes registrados"}
+                        </p>
+                      </div>
 
-                <div className="rounded-xl bg-slate-50 p-4">
-                  <p className="text-sm text-slate-500">
-                    Total de galones
-                  </p>
+                      <div className="mb-5">
+                        <h4 className="text-lg font-semibold text-slate-900">
+                          Detalle de viajes
+                        </h4>
 
-                  <p className="mt-2 text-xl font-bold text-slate-900">
-                    {resumen.galones.toLocaleString("es-DO", {
-                      maximumFractionDigits: 2,
-                    })}{" "}
-                    gls
-                  </p>
-                </div>
+                        <p className="mt-1 text-sm text-slate-500">
+                          El pago bruto se obtiene de Clientes y tarifas.
+                          El combustible se descuenta para calcular el pago neto.
+                        </p>
+                      </div>
 
-                <div className="rounded-xl bg-slate-50 p-4">
-                  <p className="text-sm text-slate-500">
-                    Descuento combustible
-                  </p>
+                      <div className="overflow-x-auto">
+                        <table className="w-full min-w-[1150px] text-left text-sm">
+                          <thead>
+                            <tr className="border-b border-slate-200 text-slate-500">
+                              <th className="px-3 py-3 font-medium">Fecha</th>
+                              <th className="px-3 py-3 font-medium">Cliente</th>
+                              <th className="px-3 py-3 font-medium">Contenedor</th>
+                              <th className="px-3 py-3 font-medium">Pago bruto</th>
+                              <th className="px-3 py-3 font-medium print:hidden">Galones</th>
+                              <th className="px-3 py-3 font-medium print:hidden">Precio x galón</th>
+                              <th className="px-3 py-3 font-medium">Descuento combustible</th>
+                              <th className="px-3 py-3 font-medium">Pago neto</th>
+                            </tr>
+                          </thead>
 
-                  <p className="mt-2 text-xl font-bold text-red-600">
-                    {moneda(resumen.descuento)}
-                  </p>
-                </div>
+                          <tbody>
+                            {grupo.viajes.map((operacion) => {
+                              const tarifa = obtenerTarifa(operacion);
+                              const pago = obtenerPagoViaje(operacion);
 
-                <div className="rounded-xl border border-green-200 bg-green-50 p-4">
-                  <p className="text-sm text-green-700">
-                    Pago neto
-                  </p>
+                              const datos = obtenerCombustible(
+                                String(operacion.id)
+                              );
 
-                  <p className="mt-2 text-2xl font-bold text-green-800">
-                    {moneda(resumen.aPagar)}
-                  </p>
-                </div>
-              </div>
-            </section>
+                              const descuento =
+                                datos.galones * datos.precioGalon;
+
+                              const total = pago - descuento;
+
+                              return (
+                                <tr
+                                  key={String(operacion.id)}
+                                  className="border-b border-slate-100 last:border-0"
+                                >
+                                  <td className="whitespace-nowrap px-3 py-4">
+                                    {operacion.fecha}
+                                  </td>
+
+                                  <td className="px-3 py-4 font-medium text-slate-800">
+                                    {operacion.cliente}
+                                  </td>
+
+                                  <td className="px-3 py-4">
+                                    {operacion.contenedor}
+                                  </td>
+
+                                  <td className="whitespace-nowrap px-3 py-4 font-semibold">
+                                    {tarifa ? (
+                                      moneda(pago)
+                                    ) : (
+                                      <span className="text-amber-600">
+                                        Sin tarifa coincidente
+                                      </span>
+                                    )}
+                                  </td>
+
+                                  <td className="px-3 py-4 print:hidden">
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      step="0.01"
+                                      value={datos.galones || ""}
+                                      onChange={(e) =>
+                                        actualizarCombustible(
+                                          String(operacion.id),
+                                          "galones",
+                                          numero(e.target.value)
+                                        )
+                                      }
+                                      placeholder="0"
+                                      className="w-24 rounded-lg border border-slate-200 px-2 py-2 outline-none focus:border-slate-400"
+                                    />
+                                  </td>
+
+                                  <td className="px-3 py-4 print:hidden">
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      step="0.01"
+                                      value={datos.precioGalon || ""}
+                                      onChange={(e) =>
+                                        actualizarCombustible(
+                                          String(operacion.id),
+                                          "precioGalon",
+                                          numero(e.target.value)
+                                        )
+                                      }
+                                      placeholder="0.00"
+                                      className="w-28 rounded-lg border border-slate-200 px-2 py-2 outline-none focus:border-slate-400"
+                                    />
+                                  </td>
+
+                                  <td className="whitespace-nowrap px-3 py-4 font-medium text-red-600">
+                                    {moneda(descuento)}
+                                  </td>
+
+                                  <td className="whitespace-nowrap px-3 py-4 font-bold text-slate-900">
+                                    {moneda(total)}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      <p className="mt-4 text-xs text-slate-400 print:hidden">
+                        Los galones y precios se guardan automáticamente en este
+                        navegador y quedan asociados a cada viaje.
+                      </p>
+                    </section>
+
+                    <section className="rounded-2xl border border-slate-200 bg-white p-5">
+                      <h3 className="mb-5 text-lg font-semibold text-slate-900">
+                        Resumen total de {grupo.nombre}
+                      </h3>
+
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                        <div className="rounded-xl bg-slate-50 p-4">
+                          <p className="text-sm text-slate-500">
+                            Pago bruto
+                          </p>
+
+                          <p className="mt-2 text-xl font-bold text-slate-900">
+                            {moneda(resumen.bruto)}
+                          </p>
+                        </div>
+
+                        <div className="rounded-xl bg-slate-50 p-4">
+                          <p className="text-sm text-slate-500">
+                            Total de galones
+                          </p>
+
+                          <p className="mt-2 text-xl font-bold text-slate-900">
+                            {resumen.galones.toLocaleString("es-DO", {
+                              maximumFractionDigits: 2,
+                            })}{" "}
+                            gls
+                          </p>
+                        </div>
+
+                        <div className="rounded-xl bg-slate-50 p-4">
+                          <p className="text-sm text-slate-500">
+                            Descuento combustible
+                          </p>
+
+                          <p className="mt-2 text-xl font-bold text-red-600">
+                            {moneda(resumen.descuento)}
+                          </p>
+                        </div>
+
+                        <div className="rounded-xl border border-green-200 bg-green-50 p-4">
+                          <p className="text-sm text-green-700">
+                            Pago neto
+                          </p>
+
+                          <p className="mt-2 text-2xl font-bold text-green-800">
+                            {moneda(resumen.aPagar)}
+                          </p>
+                        </div>
+                      </div>
+                    </section>
+                  </div>
+                );
+              })
+            )}
           </>
         )}
       </div>
