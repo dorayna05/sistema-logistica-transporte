@@ -350,7 +350,7 @@ export default function FacturacionClientesPage() {
                         {grupo.contenedores.map((contenedor, index) => (
                           <li
                             key={`${grupo.cliente}-${index}`}
-                            className="break-inside-avoid py-1 font-medium"
+                            className="py-1 font-medium"
                           >
                             {contenedor}
                           </li>
@@ -382,7 +382,7 @@ export default function FacturacionClientesPage() {
         @media print {
           @page {
             size: portrait;
-            margin: 15mm;
+            margin: 10mm;
           }
 
           body {
@@ -406,6 +406,7 @@ export default function FacturacionClientesPage() {
           .print-container {
             border: none !important;
             padding: 0 !important;
+            box-shadow: none !important;
           }
 
           .print-groups {
@@ -413,14 +414,11 @@ export default function FacturacionClientesPage() {
           }
 
           .print-client {
-            break-after: page;
-            page-break-after: always;
+            break-after: auto !important;
+            page-break-after: auto !important;
+            break-inside: auto !important;
+            page-break-inside: auto !important;
             padding: 0 0 12px 0;
-          }
-
-          .print-client:last-child {
-            break-after: auto;
-            page-break-after: auto;
           }
         }
       `}</style>
