@@ -101,7 +101,7 @@ function CampoSelector({
   valor,
   opciones,
   onChange,
-  requerido = true,
+  requerido = false,
   anchoCompleto = false,
 }: {
   etiqueta: string;
@@ -111,8 +111,6 @@ function CampoSelector({
   requerido?: boolean;
   anchoCompleto?: boolean;
 }) {
-  const [modoManual, setModoManual] = useState(false);
-
   const opcionesUnicas = useMemo(() => {
     const resultado: string[] = [];
 
@@ -135,60 +133,31 @@ function CampoSelector({
   const inputClass =
     'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#183451] focus:ring-2 focus:ring-blue-100';
 
+  const listaId = `opciones-${etiqueta
+    .toLocaleLowerCase('es')
+    .replace(/\s+/g, '-')}`;
+
   return (
     <div className={anchoCompleto ? 'md:col-span-2 xl:col-span-3' : ''}>
       <label className="mb-2 block text-sm font-medium text-slate-700">
         {etiqueta}
       </label>
 
-      {!modoManual ? (
-        <select
-          value={valor}
-          required={requerido}
-          onChange={(e) => {
-            if (e.target.value === '__nuevo__') {
-              setModoManual(true);
-              onChange('');
-            } else {
-              onChange(e.target.value);
-            }
-          }}
-          className={inputClass}
-        >
-          <option value="">Seleccionar {etiqueta.toLowerCase()}</option>
+      <input
+        type="text"
+        list={listaId}
+        value={valor}
+        required={requerido}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={`Seleccionar o escribir ${etiqueta.toLowerCase()}`}
+        className={inputClass}
+      />
 
-          {opcionesUnicas.map((opcion) => (
-            <option key={opcion} value={opcion}>
-              {opcion}
-            </option>
-          ))}
-
-          <option value="__nuevo__">+ Escribir una opción nueva</option>
-        </select>
-      ) : (
-        <div className="space-y-2">
-          <input
-            autoFocus
-            type="text"
-            value={valor}
-            required={requerido}
-            onChange={(e) => onChange(e.target.value)}
-            placeholder={`Escribir ${etiqueta.toLowerCase()}`}
-            className={inputClass}
-          />
-
-          <button
-            type="button"
-            onClick={() => {
-              setModoManual(false);
-              onChange('');
-            }}
-            className="text-xs font-semibold text-[#183451] hover:underline"
-          >
-            Volver a las opciones registradas
-          </button>
-        </div>
-      )}
+      <datalist id={listaId}>
+        {opcionesUnicas.map((opcion) => (
+          <option key={opcion} value={opcion} />
+        ))}
+      </datalist>
     </div>
   );
 }
@@ -477,17 +446,11 @@ export default function DetalleDiarioPage() {
 
     if (
       !fecha ||
-      !cliente.trim() ||
-      !tipoServicio.trim() ||
-      !contenedor.trim() ||
-      !origen.trim() ||
-      !destino.trim() ||
-      !transportistaNombre.trim() ||
       pagoTransportista.trim() === '' ||
       !Number.isFinite(Number(pagoTransportista)) ||
       Number(pagoTransportista) < 0
     ) {
-      alert('Completa todos los campos antes de registrar.');
+      alert('Completa la fecha y el pago a transportista antes de registrar.');
       return;
     }
 

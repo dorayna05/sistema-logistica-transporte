@@ -33,7 +33,7 @@ type CombustibleGuardado = {
   [operacionId: string]: CombustibleViaje | undefined;
 };
 
-type MarcasRDC = {
+type MarcasViaje = {
   [operacionId: string]: {
     cond: boolean;
     vacio: boolean;
@@ -71,7 +71,7 @@ export default function PagosTransportistasPage() {
   const [operaciones, setOperaciones] = useState<Operacion[]>([]);
   const [combustible, setCombustible] =
     useState<CombustibleGuardado>({});
-  const [marcasRDC, setMarcasRDC] = useState<MarcasRDC>({});
+  const [marcasViaje, setMarcasViaje] = useState<MarcasViaje>({});
   const [cargado, setCargado] = useState(false);
 
   const [transportistaSeleccionado, setTransportistaSeleccionado] =
@@ -111,7 +111,7 @@ export default function PagosTransportistasPage() {
 
       if (marcasGuardadas) {
         const datos = JSON.parse(marcasGuardadas);
-        setMarcasRDC(
+        setMarcasViaje(
           datos && typeof datos === "object" ? datos : {}
         );
       }
@@ -135,10 +135,10 @@ export default function PagosTransportistasPage() {
     if (cargado) {
       localStorage.setItem(
         KEY_RDC,
-        JSON.stringify(marcasRDC)
+        JSON.stringify(marcasViaje)
       );
     }
-  }, [marcasRDC, cargado]);
+  }, [marcasViaje, cargado]);
 
   const transportistas = useMemo(() => {
     const lista: string[] = [];
@@ -261,12 +261,12 @@ export default function PagosTransportistasPage() {
     }));
   }
 
-  function actualizarMarcaRDC(
+  function actualizarMarcaViaje(
     operacionId: string,
     campo: "cond" | "vacio" | "ret",
     marcado: boolean
   ) {
-    setMarcasRDC((actual) => ({
+    setMarcasViaje((actual) => ({
       ...actual,
       [operacionId]: {
         cond: actual[operacionId]?.cond || false,
@@ -306,6 +306,7 @@ export default function PagosTransportistasPage() {
     return lista.reduce(
       (total, operacion) => {
         const pago = obtenerPagoViaje(operacion);
+        const marcas = marcasViaje[String(operacion.id)];
 
         const datosCombustible =
           combustible[String(operacion.id)] || {
@@ -317,10 +318,12 @@ export default function PagosTransportistasPage() {
         const descuento =
           galones * numero(datosCombustible.precioGalon);
 
-        total.bruto += pago;
+        if (marcas?.cond && marcas?.vacio && marcas?.ret) {
+          total.bruto += pago;
+        }
+
         total.galones += galones;
         total.descuento += descuento;
-        total.aPagar += pago - descuento;
 
         return total;
       },
@@ -328,26 +331,8 @@ export default function PagosTransportistasPage() {
         bruto: 0,
         galones: 0,
         descuento: 0,
-        aPagar: 0,
       }
     );
-  }
-
-  function calcularRDC() {
-    return viajes.reduce((total, operacion) => {
-      const marcas = marcasRDC[String(operacion.id)];
-
-      if (marcas?.cond && marcas?.vacio && marcas?.ret) {
-        const pago = obtenerPagoViaje(operacion);
-        const datos = obtenerCombustible(String(operacion.id));
-        const descuento =
-          numero(datos.galones) * numero(datos.precioGalon);
-
-        total += pago - descuento;
-      }
-
-      return total;
-    }, 0);
   }
 
   if (!cargado) {
@@ -382,26 +367,15 @@ export default function PagosTransportistasPage() {
           </div>
 
           {transportistaSeleccionado && (
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="rounded-lg border border-slate-200 bg-white px-5 py-2.5">
-                <p className="text-xs font-medium text-slate-500">
-                  RDC
-                </p>
-                <p className="text-lg font-bold text-slate-900">
-                  {moneda(calcularRDC())}
-                </p>
-              </div>
-
-              <button
-                onClick={() => window.print()}
-                className="flex items-center gap-2 rounded-lg bg-[#183451] px-5 py-2.5 font-medium text-white hover:bg-[#244766]"
-              >
-                <Printer size={18} />
-                {transportistaSeleccionado === TODOS
-                  ? "Imprimir todos"
-                  : "Imprimir"}
-              </button>
-            </div>
+            <button
+              onClick={() => window.print()}
+              className="flex items-center gap-2 rounded-lg bg-[#183451] px-5 py-2.5 font-medium text-white hover:bg-[#244766]"
+            >
+              <Printer size={18} />
+              {transportistaSeleccionado === TODOS
+                ? "Imprimir todos"
+                : "Imprimir"}
+            </button>
           )}
         </div>
 
@@ -545,6 +519,8 @@ export default function PagosTransportistasPage() {
             ) : (
               gruposViajes.map((grupo) => {
                 const resumen = obtenerResumen(grupo.viajes);
+                const pagoNetoTotal =
+                  resumen.bruto - resumen.descuento;
 
                 return (
                   <div
@@ -608,7 +584,7 @@ export default function PagosTransportistasPage() {
 
                               const total = pago - descuento;
                               const marcas =
-                                marcasRDC[String(operacion.id)];
+                                marcasViaje[String(operacion.id)];
 
                               return (
                                 <tr
@@ -686,7 +662,7 @@ export default function PagosTransportistasPage() {
                                       type="checkbox"
                                       checked={marcas?.cond || false}
                                       onChange={(e) =>
-                                        actualizarMarcaRDC(
+                                        actualizarMarcaViaje(
                                           String(operacion.id),
                                           "cond",
                                           e.target.checked
@@ -701,7 +677,7 @@ export default function PagosTransportistasPage() {
                                       type="checkbox"
                                       checked={marcas?.vacio || false}
                                       onChange={(e) =>
-                                        actualizarMarcaRDC(
+                                        actualizarMarcaViaje(
                                           String(operacion.id),
                                           "vacio",
                                           e.target.checked
@@ -716,7 +692,7 @@ export default function PagosTransportistasPage() {
                                       type="checkbox"
                                       checked={marcas?.ret || false}
                                       onChange={(e) =>
-                                        actualizarMarcaRDC(
+                                        actualizarMarcaViaje(
                                           String(operacion.id),
                                           "ret",
                                           e.target.checked
@@ -772,7 +748,7 @@ export default function PagosTransportistasPage() {
                             Descuento combustible
                           </p>
 
-                          <p className="mt-2 text-xl font-bold text-red-600">
+                          <p className="mt-2 text-xl font-bold text-blue-600">
                             {moneda(resumen.descuento)}
                           </p>
                         </div>
@@ -783,7 +759,7 @@ export default function PagosTransportistasPage() {
                           </p>
 
                           <p className="mt-2 text-2xl font-bold text-green-800">
-                            {moneda(resumen.aPagar)}
+                            {moneda(pagoNetoTotal)}
                           </p>
                         </div>
                       </div>
